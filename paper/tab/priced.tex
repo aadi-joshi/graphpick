@@ -1,0 +1,16 @@
+\begin{tabular}{llrrcccc}
+\toprule
+GPU & Model & $\tau$ (ms) & KV lost & \multicolumn{4}{c}{optimal $K$ by lifetime ($\mu{=}32$ / $128$)}\\
+\cmidrule(lr){5-8}
+ & & & & 1 min & 10 min & 1 h & 1 day\\
+\midrule
+A10G & Qwen2.5-0.5B & 114 & 14\% & 4 / 12 & 8 / 23 & 15 / 47 & 27 / 51\\
+A10G & Qwen2.5-1.5B & 167 & 18\% & 4 / 9 & 8 / 19 & 20 / 42 & 38 / 51\\
+A10G & Qwen2.5-7B & 342 & 72\% & 1 / 2 & 9 / 11 & 16 / 25 & 41 / 51\\
+A10G & OLMoE-1B-7B & 187 & 36\% & 2 / 3 & 6 / 10 & 11 / 19 & 17 / 47\\
+L4 & Qwen2.5-0.5B & 104 & 14\% & 4 / 8 & 10 / 20 & 19 / 46 & 42 / 51\\
+L4 & Qwen2.5-1.5B & 144 & 18\% & 4 / 5 & 10 / 19 & 16 / 39 & 31 / 51\\
+L4 & Qwen2.5-7B & 347 & 74\% & 0 / 0 & 5 / 8 & 11 / 23 & 35 / 51\\
+L4 & OLMoE-1B-7B & 182 & 37\% & 2 / 2 & 5 / 7 & 8 / 18 & 12 / 36\\
+\bottomrule
+\end{tabular}

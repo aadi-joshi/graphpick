@@ -1,0 +1,250 @@
+{
+ "a10g_q05": {
+  "cap_intercept": 0.4754050925925895,
+  "cap_per_size": 0.04206452546296297,
+  "mem_intercept": 0.051129918981481476,
+  "mem_per_size": 0.003769712094907408,
+  "rows": [
+   {
+    "gpu": "a10g",
+    "model": "q05",
+    "K": 0,
+    "cap_s": 0.0,
+    "cap_gib": 0.0,
+    "kv_tokens": 1604240,
+    "kv_loss_pct": 0.0
+   },
+   {
+    "gpu": "a10g",
+    "model": "q05",
+    "K": 8,
+    "cap_s": 1.0,
+    "cap_gib": 0.08,
+    "kv_tokens": 1596560,
+    "kv_loss_pct": 0.47873136189099386
+   },
+   {
+    "gpu": "a10g",
+    "model": "q05",
+    "K": 16,
+    "cap_s": 1.0,
+    "cap_gib": 0.11,
+    "kv_tokens": 1593744,
+    "kv_loss_pct": 0.654266194584352
+   },
+   {
+    "gpu": "a10g",
+    "model": "q05",
+    "K": 64,
+    "cap_s": 3.0,
+    "cap_gib": 0.29,
+    "kv_tokens": 1575824,
+    "kv_loss_pct": 1.7713060389966562
+   },
+   {
+    "gpu": "a10g",
+    "model": "q05",
+    "K": 128,
+    "cap_s": 6.0,
+    "cap_gib": 0.54,
+    "kv_tokens": 1551936,
+    "kv_loss_pct": 3.2603600458784188
+   },
+   {
+    "gpu": "a10g",
+    "model": "q05",
+    "K": 512,
+    "cap_s": 22.0,
+    "cap_gib": 1.98,
+    "kv_tokens": 1409248,
+    "kv_loss_pct": 12.154789807011424
+   }
+  ]
+ },
+ "a10g_q7": {
+  "cap_intercept": 0.8726851851851816,
+  "cap_per_size": 0.13686342592592593,
+  "mem_intercept": 0.10933376736111104,
+  "mem_per_size": 0.0043177625868055566,
+  "rows": [
+   {
+    "gpu": "a10g",
+    "model": "q7",
+    "K": 0,
+    "cap_s": 0.0,
+    "cap_gib": 0.0,
+    "kv_tokens": 80064,
+    "kv_loss_pct": 0.0
+   },
+   {
+    "gpu": "a10g",
+    "model": "q7",
+    "K": 8,
+    "cap_s": 2.0,
+    "cap_gib": 0.14,
+    "kv_tokens": 76672,
+    "kv_loss_pct": 4.236610711430854
+   },
+   {
+    "gpu": "a10g",
+    "model": "q7",
+    "K": 16,
+    "cap_s": 3.0,
+    "cap_gib": 0.18,
+    "kv_tokens": 75952,
+    "kv_loss_pct": 5.135891286970429
+   },
+   {
+    "gpu": "a10g",
+    "model": "q7",
+    "K": 64,
+    "cap_s": 10.0,
+    "cap_gib": 0.39,
+    "kv_tokens": 71552,
+    "kv_loss_pct": 10.631494804156672
+   },
+   {
+    "gpu": "a10g",
+    "model": "q7",
+    "K": 128,
+    "cap_s": 18.0,
+    "cap_gib": 0.66,
+    "kv_tokens": 65776,
+    "kv_loss_pct": 17.845723421262992
+   },
+   {
+    "gpu": "a10g",
+    "model": "q7",
+    "K": 512,
+    "cap_s": 71.0,
+    "cap_gib": 2.32,
+    "kv_tokens": 31184,
+    "kv_loss_pct": 61.05115907274181
+   }
+  ]
+ },
+ "l4_q05": {
+  "cap_intercept": 0.5653935185185169,
+  "cap_per_size": 0.0359519675925926,
+  "mem_intercept": 0.052786458333333244,
+  "mem_per_size": 0.0037858072916666674,
+  "rows": [
+   {
+    "gpu": "l4",
+    "model": "q05",
+    "K": 0,
+    "cap_s": 0.0,
+    "cap_gib": 0.0,
+    "kv_tokens": 1603376,
+    "kv_loss_pct": 0.0
+   },
+   {
+    "gpu": "l4",
+    "model": "q05",
+    "K": 8,
+    "cap_s": 1.0,
+    "cap_gib": 0.08,
+    "kv_tokens": 1595952,
+    "kv_loss_pct": 0.463023021424791
+   },
+   {
+    "gpu": "l4",
+    "model": "q05",
+    "K": 16,
+    "cap_s": 1.0,
+    "cap_gib": 0.11,
+    "kv_tokens": 1592880,
+    "kv_loss_pct": 0.6546187544281601
+   },
+   {
+    "gpu": "l4",
+    "model": "q05",
+    "K": 64,
+    "cap_s": 3.0,
+    "cap_gib": 0.3,
+    "kv_tokens": 1574800,
+    "kv_loss_pct": 1.7822394747083692
+   },
+   {
+    "gpu": "l4",
+    "model": "q05",
+    "K": 128,
+    "cap_s": 5.0,
+    "cap_gib": 0.54,
+    "kv_tokens": 1550896,
+    "kv_loss_pct": 3.2730937721407782
+   },
+   {
+    "gpu": "l4",
+    "model": "q05",
+    "K": 512,
+    "cap_s": 19.0,
+    "cap_gib": 1.99,
+    "kv_tokens": 1407376,
+    "kv_loss_pct": 12.224206923391645
+   }
+  ]
+ },
+ "l4_q7": {
+  "cap_intercept": 0.9741753472222209,
+  "cap_per_size": 0.13479275173611113,
+  "mem_intercept": 0.10869212962962944,
+  "mem_per_size": 0.004280960648148148,
+  "rows": [
+   {
+    "gpu": "l4",
+    "model": "q7",
+    "K": 0,
+    "cap_s": 0.0,
+    "cap_gib": 0.0,
+    "kv_tokens": 79872,
+    "kv_loss_pct": 0.0
+   },
+   {
+    "gpu": "l4",
+    "model": "q7",
+    "K": 8,
+    "cap_s": 2.0,
+    "cap_gib": 0.14,
+    "kv_tokens": 76496,
+    "kv_loss_pct": 4.226762820512819
+   },
+   {
+    "gpu": "l4",
+    "model": "q7",
+    "K": 16,
+    "cap_s": 3.0,
+    "cap_gib": 0.18,
+    "kv_tokens": 75760,
+    "kv_loss_pct": 5.148237179487181
+   },
+   {
+    "gpu": "l4",
+    "model": "q7",
+    "K": 64,
+    "cap_s": 10.0,
+    "cap_gib": 0.38,
+    "kv_tokens": 71408,
+    "kv_loss_pct": 10.596955128205131
+   },
+   {
+    "gpu": "l4",
+    "model": "q7",
+    "K": 128,
+    "cap_s": 18.0,
+    "cap_gib": 0.66,
+    "kv_tokens": 65712,
+    "kv_loss_pct": 17.728365384615387
+   },
+   {
+    "gpu": "l4",
+    "model": "q7",
+    "K": 512,
+    "cap_s": 70.0,
+    "cap_gib": 2.3,
+    "kv_tokens": 31472,
+    "kv_loss_pct": 60.59695512820513
+   }
+  ]
+ }
+}

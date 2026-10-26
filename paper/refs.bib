@@ -1,0 +1,323 @@
+@inproceedings{vllm,
+  author = {Woosuk Kwon and Zhuohan Li and Siyuan Zhuang and Ying Sheng and Lianmin Zheng and Cody Hao Yu and Joseph E. Gonzalez and Hao Zhang and Ion Stoica},
+  title = {Efficient Memory Management for Large Language Model Serving with {PagedAttention}},
+  booktitle = {Proceedings of the 29th ACM Symposium on Operating Systems Principles (SOSP)},
+  year = {2023}
+}
+@inproceedings{sglang,
+  author = {Lianmin Zheng and Liangsheng Yin and Zhiqiang Xie and Chuyue Sun and Jeff Huang and Cody Hao Yu and Shiyi Cao and Christos Kozyrakis and Ion Stoica and Joseph E. Gonzalez and Clark Barrett and Ying Sheng},
+  title = {{SGLang}: Efficient Execution of Structured Language Model Programs},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year = {2024}
+}
+@misc{trtllm-blog,
+  author = {{NVIDIA TensorRT-LLM Team}},
+  title = {Tuning {CUDA} Graph Batch Sizes for Higher Output Throughput},
+  howpublished = {TensorRT-LLM Tech Blog 20, \url{https://github.com/NVIDIA/TensorRT-LLM/blob/main/docs/source/blogs/tech_blog/blog20_Tuning_CUDA_Graph_Batch_Sizes_for_Higher_Output_Throughput.md}},
+  year = {2026}
+}
+@misc{vllm62556,
+  author = {{vLLM contributors}},
+  title = {[Performance discussion] When do larger {CUDA} graph capture sizes help? (Issue \#62556)},
+  howpublished = {\url{https://github.com/vllm-project/vllm/issues/62556}},
+  year = {2026}
+}
+@misc{vllm60264,
+  author = {{vLLM contributors}},
+  title = {Default {CUDA} graph capture size runs short prefills eagerly at small max\_num\_seqs (Issue \#60264)},
+  howpublished = {\url{https://github.com/vllm-project/vllm/issues/60264}},
+  year = {2026}
+}
+@misc{vllm49390,
+  author = {{vLLM contributors}},
+  title = {Raise {Blackwell} {CUDA} graph capture default to 1024 ({PR} \#49390)},
+  howpublished = {\url{https://github.com/vllm-project/vllm/pull/49390}},
+  year = {2026}
+}
+@misc{vllm55259,
+  author = {{vLLM contributors}},
+  title = {{RFC}: Optional native startup self-benchmarking for forward-pass performance characterization (Issue \#55259)},
+  howpublished = {\url{https://github.com/vllm-project/vllm/issues/55259}},
+  year = {2026}
+}
+@inproceedings{breakingice,
+  author = {Huzaifa Shaaban Kabakibo and Animesh Trivedi and Lin Wang},
+  title = {Breaking the Ice: Analyzing Cold Start Latency in {vLLM}},
+  booktitle = {Proceedings of the 9th Conference on Machine Learning and Systems (MLSys)},
+  year = {2026},
+  note = {arXiv:2606.07362}
+}
+@misc{foundry,
+  author = {Xueshen Liu and Yongji Wu and Yuncheng Yao and Danyang Zhuo and Ion Stoica and Z. Morley Mao},
+  title = {Foundry: Template-Based {CUDA} Graph Context Materialization for Fast {LLM} Serving Cold Start},
+  year = {2026},
+  note = {arXiv:2604.06664}
+}
+@inproceedings{medusa,
+  author = {Shaoxun Zeng and Minhui Xie and Shiwei Gao and Youmin Chen and Youyou Lu},
+  title = {Medusa: Accelerating Serverless {LLM} Inference with Materialization},
+  booktitle = {Proceedings of the 30th ACM International Conference on Architectural Support for Programming Languages and Operating Systems (ASPLOS)},
+  year = {2025}
+}
+@inproceedings{serverlessllm,
+  author = {Yao Fu and Leyang Xue and Yeqi Huang and Andrei-Octavian Brabete and Dmitrii Ustiugov and Yuvraj Patel and Luo Mai},
+  title = {{ServerlessLLM}: Low-Latency Serverless Inference for Large Language Models},
+  booktitle = {18th USENIX Symposium on Operating Systems Design and Implementation (OSDI)},
+  year = {2024}
+}
+@misc{polygraph,
+  author = {Junchao Yang},
+  title = {{PolyGraph}: Plan-Buffered {CUDA} Graphs for Adaptive Speculative Decoding},
+  year = {2026},
+  note = {arXiv:2610.23861}
+}
+@misc{lens2026,
+  author = {Juhyun Park and Seungwoo Jeong and Jingyu Lee and Kyungyong Lee},
+  title = {Latency Prediction for {LLM} Inference on {NPU} Systems},
+  year = {2026},
+  note = {arXiv:2606.18042}
+}
+@misc{bucketserve,
+  author = {Wanyi Zheng and Minxian Xu and Shengye Song and Kejiang Ye},
+  title = {{BucketServe}: Bucket-Based Dynamic Batching for Smart and Efficient {LLM} Inference Serving},
+  year = {2025},
+  note = {arXiv:2507.17120}
+}
+@misc{corun,
+  author = {Shiju Zhao and Jiacheng Yang and Qihang Chen and Junhao Hu and Jiaqi Zheng and Guihai Chen and Xusheng Chen},
+  title = {{CoRun}: Padding is Simple and Efficient for Deterministic {LLM} Inference},
+  year = {2026},
+  note = {arXiv:2608.14376}
+}
+@misc{laps,
+  author = {Jianshu She and Zonghang Li and Hongchao Du and Shangyu Wu and Wenhao Zheng and Eric Xing and Zhengzhong Liu and Huaxiu Yao and Jason Xue and Qirong Ho},
+  title = {{LAPS}: A Length-Aware-Prefill {LLM} Serving System},
+  year = {2026},
+  note = {arXiv:2601.11589}
+}
+@misc{ruggedness,
+  author = {Aditya Chatterjee},
+  title = {From Roofline to Ruggedness: Decomposing and Smoothing the {GEMM} Performance Landscape},
+  year = {2026},
+  note = {arXiv:2605.29752}
+}
+@misc{pygraph,
+  author = {Abhishek Ghosh and Ajay Nayak and Ashish Panwar and Arkaprava Basu},
+  title = {{PyGraph}: Robust Compiler Support for {CUDA} Graphs in {PyTorch}},
+  year = {2025},
+  note = {arXiv:2503.19779}
+}
+@inproceedings{grape,
+  author = {Bojian Zheng and Cody Hao Yu and Jie Wang and Yaoyao Ding and Yizhi Liu and Yida Wang and Gennady Pekhimenko},
+  title = {Grape: Practical and Efficient Graph-Based Executions for Dynamic Deep Neural Networks on {GPUs}},
+  booktitle = {Proceedings of the 56th IEEE/ACM International Symposium on Microarchitecture (MICRO)},
+  year = {2023}
+}
+@inproceedings{dietcode,
+  author = {Bojian Zheng and Ziheng Jiang and Cody Hao Yu and Haichen Shen and Joshua Fromm and Yizhi Liu and Yida Wang and Luis Ceze and Tianqi Chen and Gennady Pekhimenko},
+  title = {{DietCode}: Automatic Optimization for Dynamic Tensor Programs},
+  booktitle = {Proceedings of Machine Learning and Systems (MLSys)},
+  year = {2022}
+}
+@inproceedings{nimble-shen,
+  author = {Haichen Shen and Jared Roesch and Zhi Chen and Wei Chen and Yong Wu and Mu Li and Vin Sharma and Zachary Tatlock and Yida Wang},
+  title = {Nimble: Efficiently Compiling Dynamic Neural Networks for Model Inference},
+  booktitle = {Proceedings of Machine Learning and Systems (MLSys)},
+  year = {2021}
+}
+@inproceedings{nimble-kwon,
+  author = {Woosuk Kwon and Gyeong-In Yu and Eunji Jeong and Byung-Gon Chun},
+  title = {Nimble: Lightweight and Parallel {GPU} Task Scheduling for Deep Learning},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year = {2020}
+}
+@inproceedings{turbotransformers,
+  author = {Jiarui Fang and Yang Yu and Chengduo Zhao and Jie Zhou},
+  title = {{TurboTransformers}: An Efficient {GPU} Serving System for Transformer Models},
+  booktitle = {Proceedings of the 26th ACM SIGPLAN Symposium on Principles and Practice of Parallel Programming (PPoPP)},
+  year = {2021}
+}
+@inproceedings{orca,
+  author = {Gyeong-In Yu and Joo Seong Jeong and Geon-Woo Kim and Soojeong Kim and Byung-Gon Chun},
+  title = {Orca: A Distributed Serving System for Transformer-Based Generative Models},
+  booktitle = {16th USENIX Symposium on Operating Systems Design and Implementation (OSDI)},
+  year = {2022}
+}
+@inproceedings{sarathi,
+  author = {Amey Agrawal and Nitin Kedia and Ashish Panwar and Jayashree Mohan and Nipun Kwatra and Bhargav S. Gulavani and Alexey Tumanov and Ramachandran Ramjee},
+  title = {Taming Throughput-Latency Tradeoff in {LLM} Inference with {Sarathi-Serve}},
+  booktitle = {18th USENIX Symposium on Operating Systems Design and Implementation (OSDI)},
+  year = {2024}
+}
+@inproceedings{pytorch2,
+  author = {Jason Ansel and others},
+  title = {{PyTorch} 2: Faster Machine Learning Through Dynamic {Python} Bytecode Transformation and Graph Compilation},
+  booktitle = {Proceedings of the 29th ACM International Conference on Architectural Support for Programming Languages and Operating Systems (ASPLOS)},
+  year = {2024}
+}
+@article{smawk,
+  author = {Alok Aggarwal and Maria M. Klawe and Shlomo Moran and Peter Shor and Robert Wilber},
+  title = {Geometric Applications of a Matrix-Searching Algorithm},
+  journal = {Algorithmica},
+  volume = {2},
+  pages = {195--208},
+  year = {1987}
+}
+@article{aggarwal1994,
+  author = {Alok Aggarwal and Baruch Schieber and Takeshi Tokuyama},
+  title = {Finding a Minimum-Weight $k$-Link Path in Graphs with the Concave {Monge} Property and Applications},
+  journal = {Discrete \& Computational Geometry},
+  volume = {12},
+  pages = {263--280},
+  year = {1994}
+}
+@techreport{bein1992,
+  author = {Wolfgang W. Bein and Lawrence L. Larmore and James K. Park},
+  title = {The $d$-Edge Shortest-Path Problem for a {Monge} Graph},
+  institution = {Sandia National Laboratories},
+  number = {SAND92-1724C},
+  year = {1992}
+}
+@misc{gronlund2017,
+  author = {Allan Gr{\o}nlund and Kasper Green Larsen and Alexander Mathiasen and Jesper Sindahl Nielsen and Stefan Schneider and Mingzhou Song},
+  title = {Fast Exact $k$-Means, $k$-Medians and {Bregman} Divergence Clustering in {1D}},
+  year = {2017},
+  note = {arXiv:1701.07204}
+}
+@article{wu1991,
+  author = {Xiaolin Wu},
+  title = {Optimal Quantization by Matrix Searching},
+  journal = {Journal of Algorithms},
+  volume = {12},
+  number = {4},
+  pages = {663--673},
+  year = {1991}
+}
+@article{hassintamir,
+  author = {Refael Hassin and Arie Tamir},
+  title = {Improved Complexity Bounds for Location Problems on the Real Line},
+  journal = {Operations Research Letters},
+  volume = {10},
+  number = {7},
+  pages = {395--402},
+  year = {1991}
+}
+@article{knuth1971,
+  author = {Donald E. Knuth},
+  title = {Optimum Binary Search Trees},
+  journal = {Acta Informatica},
+  volume = {1},
+  pages = {14--25},
+  year = {1971}
+}
+@inproceedings{yao1980,
+  author = {F. Frances Yao},
+  title = {Efficient Dynamic Programming Using Quadrangle Inequalities},
+  booktitle = {Proceedings of the 12th Annual ACM Symposium on Theory of Computing (STOC)},
+  pages = {429--435},
+  year = {1980}
+}
+@inproceedings{jagadish1998,
+  author = {H. V. Jagadish and Nick Koudas and S. Muthukrishnan and Viswanath Poosala and Kenneth C. Sevcik and Torsten Suel},
+  title = {Optimal Histograms with Quality Guarantees},
+  booktitle = {Proceedings of the 24th International Conference on Very Large Data Bases (VLDB)},
+  pages = {275--286},
+  year = {1998}
+}
+@article{bellman1961,
+  author = {Richard Bellman},
+  title = {On the Approximation of Curves by Line Segments Using Dynamic Programming},
+  journal = {Communications of the ACM},
+  volume = {4},
+  number = {6},
+  pages = {284},
+  year = {1961}
+}
+@book{clrs,
+  author = {Thomas H. Cormen and Charles E. Leiserson and Ronald L. Rivest and Clifford Stein},
+  title = {Introduction to Algorithms},
+  edition = {3rd},
+  publisher = {MIT Press},
+  year = {2009}
+}
+@book{kleinberg,
+  author = {Jon Kleinberg and {\'E}va Tardos},
+  title = {Algorithm Design},
+  publisher = {Pearson},
+  year = {2005}
+}
+@book{gareyjohnson,
+  author = {Michael R. Garey and David S. Johnson},
+  title = {Computers and Intractability: A Guide to the Theory of {NP}-Completeness},
+  publisher = {W. H. Freeman},
+  year = {1979}
+}
+@article{highs,
+  author = {Q. Huangfu and J. A. J. Hall},
+  title = {Parallelizing the Dual Revised Simplex Method},
+  journal = {Mathematical Programming Computation},
+  volume = {10},
+  number = {1},
+  pages = {119--142},
+  year = {2018}
+}
+@inproceedings{splitwise,
+  author = {Pratyush Patel and Esha Choukse and Chaojie Zhang and Aashaka Shah and {\'I}{\~n}igo Goiri and Saeed Maleki and Ricardo Bianchini},
+  title = {Splitwise: Efficient Generative {LLM} Inference Using Phase Splitting},
+  booktitle = {Proceedings of the 51st ACM/IEEE Annual International Symposium on Computer Architecture (ISCA)},
+  year = {2024}
+}
+@inproceedings{burstgpt,
+  author = {Yuxin Wang and Yuhan Chen and Zeyu Li and Xueze Kang and Yuchu Fang and Yeju Zhou and Yang Zheng and Zhenheng Tang and Xin He and Rui Guo and Xin Wang and Qiang Wang and Amelie Chi Zhou and Xiaowen Chu},
+  title = {{BurstGPT}: A Real-World Workload Dataset to Optimize {LLM} Serving Systems},
+  booktitle = {Proceedings of the 31st ACM SIGKDD Conference on Knowledge Discovery and Data Mining (KDD)},
+  year = {2025}
+}
+@misc{qwen25,
+  author = {{Qwen Team}},
+  title = {{Qwen2.5} Technical Report},
+  year = {2024},
+  note = {arXiv:2412.15115}
+}
+@inproceedings{olmoe,
+  author = {Niklas Muennighoff and others},
+  title = {{OLMoE}: Open Mixture-of-Experts Language Models},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year = {2025}
+}
+@misc{sglang-blog,
+  author = {{LMSYS Org}},
+  title = {Advanced {CUDA} Graph Techniques in {SGLang}},
+  howpublished = {\url{https://www.lmsys.org/blog/2026-08-17-advanced-cuda-graph/}},
+  year = {2026}
+}
+@misc{vllmascend,
+  author = {{vLLM Ascend contributors}},
+  title = {{ACL} Graph Design Document},
+  howpublished = {\url{https://docs.vllm.ai/projects/ascend/en/latest/developer_guide/Design_Documents/ACL_Graph/}},
+  year = {2026}
+}
+@misc{tfserving,
+  author = {{TensorFlow Serving authors}},
+  title = {{TensorFlow Serving} Batching Guide},
+  howpublished = {\url{https://github.com/tensorflow/serving/blob/master/tensorflow_serving/batching/README.md}},
+  year = {2016}
+}
+@misc{neuron,
+  author = {{AWS Neuron team}},
+  title = {Running Inference on Variable Input Shapes with Bucketing},
+  howpublished = {AWS Neuron documentation},
+  year = {2023}
+}
+@misc{cudagraphs,
+  author = {{NVIDIA}},
+  title = {{CUDA} {C++} Programming Guide: {CUDA} Graphs},
+  howpublished = {\url{https://docs.nvidia.com/cuda/cuda-c-programming-guide/}},
+  year = {2025}
+}
+@misc{vllmtpu,
+  author = {{vLLM contributors}},
+  title = {{TPU} Optimization Tips},
+  howpublished = {\url{https://docs.vllm.ai/en/v0.11.1/configuration/tpu/}},
+  year = {2025}
+}

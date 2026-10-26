@@ -1,0 +1,60 @@
+\section{Background and Motivation}\label{sec:background}
+
+\paragraph{Why graphs}
+A decoder forward pass launches several kernels per layer. At small batch sizes each
+kernel runs for only a few microseconds, so the step is bound by the CPU's launch rate and
+the Python dispatch path, not by the GPU. A CUDA graph records the whole launch sequence,
+including fixed device pointers and grid sizes, and replays it with a single launch. In our
+measurements this makes small-batch decode $2.6$--$4.5\times$ faster for a 0.5B model, but less
+than 2\% faster for a 7B model, whose forward pass is long enough to hide launch latency
+(Fig.~\ref{fig:curves}). The price is that a graph is specialised to one shape. Its kernels'
+grid dimensions, tile choices and buffer sizes are frozen.
+
+\paragraph{How engines use graphs}
+vLLM~V1 captures, for each size in \texttt{cudagraph\_capture\_sizes}, a FULL graph used by
+decode-only steps and a PIECEWISE graph used by mixed prefill/decode steps. A PIECEWISE
+graph wraps everything except attention~\cite{vllm}. At run time, the scheduler's token count
+$n$ is padded to the smallest captured size $\ge n$, and steps larger than the largest
+captured size run without graphs. The default list contains 51 sizes up to 512, and up to
+1024 on Blackwell GPUs since August 2026. TensorRT-LLM, SGLang and vllm-ascend follow the same
+pattern with different lists~\cite{trtllm-blog,sglang-blog,vllmascend}.
+
+\paragraph{Costs of a shape}
+Each captured shape costs (i) start-up time: capture, plus compilation for compiled
+backends; (ii) device memory for the graph's private pool and static buffers, which is
+subtracted from the KV-cache budget during memory profiling; and, on NPUs, (iii) scarce stream
+resources~\cite{vllmascend}. Each missing shape costs padding: rows of dummy tokens pushed
+through every GEMM. Every shape above the largest captured one costs the eager slowdown.
+
+\paragraph{Why the right set is not obvious}\label{sec:curves}
+Fig.~\ref{fig:curves} shows the measured GPU time of one forward pass as a function of the
+captured size, for four models on two GPUs. Three features make hand-tuning unreliable.
+(1) The curve is a \emph{staircase}: it is flat within GEMM tiles and jumps at tile and wave
+boundaries (16, 128, 256, \dots). A shape just right of a step is expensive and buys
+little. (2) The curve is \emph{non-monotone}. cuBLAS and Triton pick different kernels
+for different shapes, so a larger shape can be faster (Fig.~\ref{fig:zoom}). (3) The graph
+advantage $e(n)-c(n)$ shrinks as the GPU, not the launch path, becomes the bottleneck. Past
+that point extra shapes only add padding and memory. This is the mechanism behind the
+regressions reported in~\cite{vllm62556}. None of these features can be read off a model card;
+all of them are cheap to measure.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig/curves.pdf}
+\caption{Measured GPU time per decode step with a FULL CUDA graph captured at exactly
+that size (blue) and without graphs (orange; the model is still \texttt{torch.compile}d, which is
+what vLLM runs above its largest captured size), vLLM~0.32, median of five steps per size. The curves are
+staircases with model- and GPU-specific step locations. The graph advantage ranges from
+$4.5\times$ (0.5B on A10G, batch~1) to nothing (7B on both GPUs; on L4 the graph is even 3\%
+slower at batch 512).}
+\label{fig:curves}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig/zoom_a10g_q05.pdf}
+\caption{Qwen2.5-0.5B on A10G, sizes up to 256. Open red circles mark default vLLM
+sizes whose graph is slower than a larger default size. By Lemma~\ref{lem:dom} they can be
+dropped at no loss.}
+\label{fig:zoom}
+\end{figure}

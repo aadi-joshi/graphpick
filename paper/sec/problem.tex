@@ -1,0 +1,57 @@
+\section{The Capture-Set Selection Problem}\label{sec:problem}
+
+\paragraph{Shapes, workload and latencies}
+An engine step processes $n\in[N]=\{1,\dots,N\}$ tokens, where $N$ is the largest
+shape the engine will ever consider capturing. (In vLLM, a decode-only step with $b$
+requests has $n=b$. A mixed prefill/decode step has $n$ equal to the total number of
+scheduled tokens.) A workload is summarised by a non-negative mass $p_n$: the
+expected number of steps of shape $n$ per unit of service, or simply a histogram of
+step shapes recorded from a trace. Capturing shape $s$ produces a graph whose
+replay costs $c(s)$ milliseconds of GPU time. A step of shape $n\le s$ can be served by
+that graph after padding $n$ up to $s$. A step that no captured graph covers runs
+eagerly at cost $e(n)$. All three functions are \emph{measured}, not modelled. In
+particular, $c$ is generally a staircase with plateaus at kernel-tile and wave
+boundaries, and it need not be monotone (Section~\ref{sec:curves}).
+
+\paragraph{Dispatch}
+Engines use \emph{smallest-fit} dispatch: a step of shape $n$ runs the smallest
+captured graph that fits,
+\begin{equation}
+\sig(n)=\min\{s\in S: s\ge n\},
+\end{equation}
+and runs eagerly if $n>\max S$. This is exactly vLLM's \texttt{bs\_to\_padded\_graph\_size}
+table, TensorRT-LLM's padding rule, and the bucket rule of TPU/NPU runtimes~\cite{lens2026}.
+
+\begin{definition}[Capture-set selection, CSS]
+Given $p,c,e$ on $[N]$ and a budget $K$, find $S\subseteq[N]$ with $|S|\le K$ minimising
+\begin{equation}\label{eq:cost}
+C(S)=\sum_{n\le\max S} p_n\, c(\sig(n)) \;+\; \sum_{n>\max S} p_n\, e(n).
+\end{equation}
+In the \emph{budgeted} variant (CSS-B) each graph has a memory footprint $m(s)\ge 0$,
+and the constraint is $\sum_{s\in S}m(s)\le M$. In the \emph{priced} variant (CSS-$\lambda$)
+we minimise $C(S)+\lambda\sum_{s\in S}m(s)$.
+\end{definition}
+
+The three variants answer the three questions practitioners actually ask. How
+should I spend a fixed number of graphs? How should I spend a fixed amount of graph
+memory, which comes out of the KV cache? And how many graphs are worth capturing at all,
+given that each one costs startup time? The last variant is
+equivalent to amortising a one-off capture cost $\tau(s)$ over the expected number $H$
+of steps in an instance's lifetime ($\lambda=\tau/H$). Serverless deployments with short
+lifetimes therefore want few graphs, and long-lived servers want many.
+
+\paragraph{Multiple step classes}
+vLLM uses one capture list for two kinds of graphs. Decode-only (\emph{uniform})
+steps replay FULL graphs that include attention, with cost $c_{\mathrm d}$. Mixed steps
+replay PIECEWISE graphs that exclude attention, with cost $c_{\mathrm m}$. The objective is then
+the sum of two instances of~\eqref{eq:cost} that share the same $S$:
+\begin{equation}\label{eq:multi}
+C(S)=\sum_{k\in\{\mathrm d,\mathrm m\}}\Big[\sum_{n\le\max S}p^{k}_n\,c_k(\sig(n))+\sum_{n>\max S}p^{k}_n\,e_k(n)\Big].
+\end{equation}
+Everything below extends to any finite number of classes.
+
+\paragraph{Assumption}
+We assume that a covering graph is never slower than eager execution:
+$e(n)\ge \min_{t\ge n}c(t)$ (A1). This held at every shape in all our measurements, because
+graphs remove launch overhead. A1 is needed only to state Lemma~\ref{lem:dom} cleanly. Our
+implementation does not rely on it.

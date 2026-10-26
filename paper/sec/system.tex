@@ -1,0 +1,52 @@
+\section{\sysname: Profile, Optimise, Configure}\label{sec:system}
+
+\sysname\ is about 600 lines of Python around unmodified vLLM~0.32. It has three stages.
+
+\paragraph{1. Curve measurement (once per model and GPU)}
+We measure four curves on $[1,N]$ with $N=512$: FULL-graph decode latency $c_{\mathrm d}$,
+eager decode latency $e_{\mathrm d}$, PIECEWISE-graph latency $c_{\mathrm m}$ and eager latency
+$e_{\mathrm m}$ for mixed steps. To make every size its own graph, the engine is started once with
+\texttt{cudagraph\_capture\_sizes} $=[1..N]$, and once with graphs disabled. For each size $b$ we
+submit $b$ fresh requests with 4-token prompts and time six decode steps. Fresh requests
+keep the context length, and hence attention cost, constant across sizes. Without this
+precaution, a sweep that shrinks the batch as requests finish confounds batch size with
+context length. We observed exactly this artefact in an earlier version of our harness.
+Timing uses CUDA events around the forward pass, which vLLM's \texttt{StepTimingCollector}
+already places, so the measurement excludes scheduler and sampler time. Those parts
+do not depend on the padded size. One curve takes 1.5--8 minutes, including capture.
+
+\paragraph{Padded cost}
+A padded step does not always cost the same as a full step of the padded size. Dense GEMMs do process
+every padded row. Attention skips empty requests, and vLLM masks padded tokens out of MoE expert
+routing. We therefore run one extra sweep per (model, GPU) in which only the size-512 graph is captured.
+Every batch $b$ then runs padded to 512, which gives $h(b,512)$. Assuming the cost separates into a
+padded-row part $D(s)$ and a real-token part $R(b)$, we have $c(b)=D(b)+R(b)$ and $h(b,512)=D(512)+R(b)$,
+so $D(s)-D(b)=g(b)-g(s)$ with $g(b)=h(b,512)-c(b)$. This yields the per-item cost
+\[h(n,s)=c(n)+g(n)-g(s),\]
+which plugs into Theorem~\ref{thm:monge} directly: it is of the form $\textit{base}(n)+c'(s)$, and it is
+Monge whenever $c'=-g$ is non-decreasing. Our solver is exact for any $c'$. We use this model for the MoE
+model. For dense models the sweep confirms $h(b,s)\approx c(s)$ within 10\%, and $g$ is the difference of two
+noisy curves. On our data, using it let the optimiser chase measurement noise (predicted gains that held-out runs did not
+reproduce). We therefore use $h(n,s)=c(s)$ for dense models.
+
+\paragraph{2. Workload profiling}
+A short replay of the target workload with the default capture list records, for every
+engine step, the number of scheduled tokens and requests. Steps in which every
+request contributes one token are \emph{uniform decode} steps and use FULL graphs. All
+other steps are mixed. This yields the two histograms $p^{\mathrm d}$ and $p^{\mathrm m}$ used
+in~\eqref{eq:multi}. The histogram is a by-product of normal serving, so in production it can be
+collected from logs, as TensorRT-LLM proposes~\cite{trtllm-blog}.
+
+\paragraph{3. Optimisation and configuration}
+We solve~\eqref{eq:multi} with the exact layered DP for every $K$ up to the default list
+size, which gives the whole frontier in under one second. CSS-B and CSS-$\lambda$ are solved
+when per-graph memory or a start-up price is supplied. The chosen set is passed to vLLM
+verbatim as \texttt{compilation\_config.cudagraph\_capture\_sizes}. No engine change is needed.
+Because vLLM uses smallest-fit dispatch, Lemma~\ref{lem:dom} guarantees that the DP's set,
+which never contains dominated graphs, is served optimally by the stock dispatcher.
+
+\paragraph{Correctness checks}
+All solvers (naive $O(KN^2)$, divide-and-conquer, SMAWK, budgeted, priced) were checked
+against exhaustive enumeration on 300 random instances with up to 10 shapes, including
+non-monotone curves, and against an ILP solved by HiGHS on 240 instances. All results
+agreed exactly.

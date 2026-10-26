@@ -1,0 +1,61 @@
+\documentclass[preprint,12pt]{elsarticle}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[hidelinks]{hyperref}
+\usepackage{siunitx}
+\usepackage{subcaption}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{remark}{Remark}
+
+\newcommand{\Opt}{\mathrm{OPT}}
+\newcommand{\chat}{\hat{c}}
+\newcommand{\sig}{\sigma_S}
+\newcommand{\sysname}{\textsc{OptiCap}}
+
+\journal{Journal of Systems Architecture}
+
+\begin{document}
+\begin{frontmatter}
+
+\title{Which Shapes Should an Inference Engine Capture?\\ Optimal Static-Shape Selection for Graph-Compiled LLM Serving}
+
+\author[vit]{[Author Name]\corref{cor}}
+\ead{[email]}
+\cortext[cor]{Corresponding author.}
+\affiliation[vit]{organization={Department of Computer Engineering, Vishwakarma Institute of Technology},
+city={Pune}, country={India}}
+
+\begin{abstract}
+\input{sec/abstract}
+\end{abstract}
+
+\begin{keyword}
+LLM inference \sep CUDA graphs \sep dynamic programming \sep Monge property \sep padding \sep shape bucketing \sep NP-hardness
+\end{keyword}
+\end{frontmatter}
+
+\input{sec/intro}
+\input{sec/background}
+\input{sec/problem}
+\input{sec/theory}
+\input{sec/system}
+\input{sec/eval}
+\input{sec/related}
+\input{sec/conclusion}
+
+\bibliographystyle{elsarticle-num}
+\bibliography{refs}
+\end{document}

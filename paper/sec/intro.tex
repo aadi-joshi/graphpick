@@ -1,0 +1,86 @@
+\section{Introduction}\label{sec:intro}
+
+Every production LLM inference engine runs its model as a small library of
+pre-recorded, fixed-shape executables. On NVIDIA GPUs these are \emph{CUDA graphs}.
+A graph is recorded once for a given number of tokens and then replayed with a single
+launch. This removes the hundreds of kernel launches and the Python dispatch overhead
+that otherwise dominate small-batch decoding. On TPUs, AWS Inferentia and Ascend NPUs,
+the same role is played by XLA, Neuron or ACL graphs compiled for fixed \emph{buckets}.
+Because a graph replays only the shape it was recorded with, engines record a
+\emph{set} of shapes $S$ at start-up. At run time, every batch is padded up to the
+smallest captured shape that fits, and batches larger than every captured shape fall
+back to slow eager execution~\cite{vllm,sglang,trtllm-blog}.
+
+The choice of $S$ is a real trade-off with no free lunch. Too few or badly placed
+shapes waste GPU time on padding. Too many cost memory that is taken from the KV
+cache, and they lengthen start-up, because every shape must be captured, and on TPUs
+compiled, before the server can accept traffic. The stakes are now well documented.
+NVIDIA's TensorRT-LLM team reported that the gaps in its default list caused ``up to 50\%
+padding waste'' and that a denser list improved throughput by up to $1.5\times$. They
+also rejected an even denser list because its 210 extra graphs cost 2--5\,GB of KV
+cache~\cite{trtllm-blog}. vLLM contributors measured $+97\%$ throughput from capturing
+larger shapes for one model, a $-14\%$ regression from the same change for another, and a
+server that failed to start because the extra graphs left too little state cache. They
+then opened a public question: ``When do larger CUDA graph capture sizes help? Should
+this depend on the model, hardware or workload?''~\cite{vllm62556}. Start-up studies
+find that capture time grows linearly with the number of shapes~\cite{breakingice} and
+``often dominates start-up'' once weight loading is fast~\cite{foundry}. This matters
+directly for serverless and autoscaled serving.
+
+Despite this, every engine we examined chooses $S$ by hand. vLLM uses
+$\{1,2,4\}\cup\{8,16,\dots,248\}\cup\{256,272,\dots,512\}$. TensorRT-LLM uses a doubling
+list (now a $+64$ list). SGLang uses a memory-derived maximum. TF-Serving, Neuron and
+TPU runtimes use user-supplied buckets (Section~\ref{sec:related}). NVIDIA lists
+``automatic CUDA graph batch size tuning \dots\ based on the recorded concurrency
+distribution'' as future work~\cite{trtllm-blog}. Recent work on NPU latency notes that
+``operators must therefore select a small set tailored to the workload'', but it does not
+say how~\cite{lens2026}.
+
+\paragraph{This paper}
+We show that this choice can be posed and solved exactly, with classical algorithm-design tools:
+\begin{itemize}
+\item \textbf{Formulation.} We define \emph{capture-set selection} (CSS). Given a
+measured graph-latency curve $c$, an eager-latency curve $e$ and a workload histogram
+of step shapes $p$, choose at most $K$ shapes, or shapes within a memory budget, that
+minimise expected step time under the engine's own smallest-fit dispatch rule. The
+formulation covers decode and mixed-step graphs jointly, and it decides where the graph
+region ends and eager execution begins (Section~\ref{sec:problem}).
+\item \textbf{Exact algorithms and complexity.} CSS is a minimum-weight $K$-link path
+on a line. We prove a \emph{dominance lemma}: a captured graph that is slower than a larger
+captured graph is useless, so any non-monotone measured curve can be replaced by its
+suffix minimum. The resulting segment cost is \emph{Monge}, so CSS is solvable in $O(KN)$
+time and its optimal value is convex in $K$. Convexity yields the entire
+memory/latency Pareto frontier and a provably correct ``capture one more graph?'' rule.
+In contrast, CSS with per-graph memory budgets is weakly NP-hard (reduction from
+knapsack), and we give its pseudo-polynomial exact DP. Greedy selection is not optimal
+(Section~\ref{sec:theory}).
+\item \textbf{Measurements.} On A10G and L4 GPUs with vLLM~0.32 and four models, we find
+that measured graph latency is a strongly \emph{non-monotone staircase}. For example, the
+64-token graph of Qwen2.5-0.5B on A10G is faster than 44 of the 47 graphs for 17--63 tokens
+(the 32-token graph is 13.5\% slower), so padding up \emph{saves} time. Up to 10 of vLLM's default
+sizes are dominated by a larger size in the same default list. Graph benefit ranges from
+$4.5\times$ to none. For a mixture-of-experts model, padding is nearly free because the engine masks
+padded tokens out of expert routing, so a padded step must be modelled separately from a full one
+(Section~\ref{sec:eval-curves}).
+\item \textbf{\sysname.} We build a profile$\to$optimise$\to$configure tool that reads the
+shape histogram from a short profiling run, measures $c$ and $e$ once per (model, GPU),
+and emits a \texttt{cudagraph\_capture\_sizes} list for unmodified vLLM
+(Section~\ref{sec:system}).
+\item \textbf{Evaluation.} Model-based studies over 32 (model, GPU, load) settings show that the
+optimum matches the 51-graph default with a median of 3 graphs. They also show that the right graph count
+depends on the instance lifetime: 0--12 graphs for a one-minute instance, 8--51 for a one-hour one.
+On held-out segments of three production traces (Azure LLM inference 2023 conversation and code,
+BurstGPT), 8--16 optimised graphs match or beat the default ($-1.3\%$ to $+1.2\%$ GPU time), while cutting
+capture time and graph memory by up to $5\times$ and $3\times$. For a 7B model they raise throughput by up to 1.6\% and cut
+mean time-to-first-token by 5--7\%. Naive sets of the same size lose up to 19.6\%. We also report where model predictions do
+\emph{not} transfer: on long-context traffic the default list is already close to optimal at equal size, and
+gains that the short-context curves predict shrink to around 1\% (Section~\ref{sec:eval}). Finally, CSS answers vLLM's
+open question about larger capture sizes for the dense models we can run. Graphs stop paying off at about 512 tokens, and the
+community's coarse extension raises time-per-output-token by 7.8\% end to end, as the model predicts
+(Section~\ref{sec:eval-ceiling}).
+\end{itemize}
+
+Beyond LLM serving, CSS is the common core of bucket selection for every static-shape
+runtime: TF-Serving's \texttt{allowed\_batch\_sizes}, Neuron and TPU buckets, and ACL graph
+sets. The algorithms apply unchanged once $c$, $e$ and $m$ are measured on the target
+device.

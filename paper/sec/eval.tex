@@ -1,0 +1,261 @@
+\section{Evaluation}\label{sec:eval}
+
+\subsection{Setup}
+\paragraph{Hardware and software}
+Two AWS instances: \texttt{g5.xlarge} (NVIDIA A10G, 24\,GB, Ampere) and \texttt{g6.xlarge}
+(NVIDIA L4, 24\,GB, Ada). Both run vLLM~0.32.0 with PyTorch~2.13 and CUDA~13.0, the V2 model
+runner and default \texttt{FULL\_AND\_PIECEWISE} graph mode. Prefix caching is disabled so that
+step shapes are not perturbed by cache hits.
+\paragraph{Models}
+Qwen2.5-0.5B/1.5B/7B-Instruct~\cite{qwen25} (dense) and OLMoE-1B-7B~\cite{olmoe}
+(mixture-of-experts), all in BF16.
+\paragraph{Workloads}
+Three public production traces: the Azure LLM inference trace 2023~\cite{splitwise},
+\emph{conversation} (mean 821 input / 259 output tokens after capping at 2048/512) and
+\emph{code} (1249/26), and BurstGPT~\cite{burstgpt} conversation logs (553/249). Arrival
+times keep each trace's burst pattern, rescaled to a target mean rate. Requests use
+random token IDs of the trace's lengths, with \texttt{ignore\_eos}, so every configuration
+performs identical work. For each configuration, \sysname\ profiles requests 0--599 (segment~A)
+with the default list and is evaluated on requests 600--1199 (segment~B), so that sets are
+always tested on traffic they were not fitted to.
+\paragraph{Capture sets compared}
+vLLM default (51 sizes); \sysname\ with $K\in\{8,10,16,51\}$; powers of two up to 512
+(10 sizes); and uniform spacing (8 sizes). In model-based studies we add geometric spacing,
+equal-mass quantiles, a Lloyd/BucketServe-style rule~\cite{bucketserve}, top-$K$ most
+frequent shapes, and greedy marginal-gain selection, each at equal $K$.
+\paragraph{Metrics}
+GPU busy time, the sum of forward-pass times over all steps of a run. This is exactly
+the quantity CSS minimises, and it is insensitive to host noise. We also report output
+throughput, mean and P99 TPOT, and start-up cost: capture time, graph memory and
+resulting KV-cache capacity.
+
+
+\subsection{What the measured curves say}\label{sec:eval-curves}
+Fig.~\ref{fig:curves} and Table~\ref{tab:curves} summarise the eight measured (model, GPU)
+pairs. Four regimes appear, and no fixed list serves all of them.
+\emph{Launch-bound} (0.5B on both GPUs; 1.5B on A10G at small batch): graphs are
+$1.8$--$4.5\times$ faster than eager, so covering every batch with some graph matters most.
+\emph{Staircase-dominated} (all dense models): latency is flat within tiles and jumps by
+10--47\% at a few sizes (128, 256, 384 on both GPUs; 16 for 0.5B on A10G). Sizes just above a jump
+are expensive, and sizes just below a jump are almost free. \emph{Non-monotone}: up to 10
+of vLLM's default sizes are more than 2\% slower than a larger default size on the same device,
+and are therefore useless by Lemma~\ref{lem:dom}. On A10G/0.5B these are 24, 32, 40, 48 and 56, which are
+all slower than 64. \emph{Compute-bound} (7B on both GPUs, 1.5B on L4): graphs gain less than 2--5\%,
+and on L4 the 7B graph is up to 3\% \emph{slower} than eager at large batches. For the MoE
+model, the curve rises steeply at small batch: 5.2\,ms at batch 1 and 17.7\,ms at batch 8 on A10G. This
+is because more real tokens activate more experts. \emph{Padded} tokens, however, are cheap. vLLM~0.32 masks
+padded slots out of expert routing (\texttt{topk\_ids}$=-1$). Our padded-replay sweep, which captures a
+single 512 graph and pads every batch to it, shows that one real request padded to 512 costs 13.1\,ms,
+against 56.2\,ms for 512 real tokens. A model that charges $c(s)$ for every padded step would overstate MoE
+padding cost by up to $4\times$. We therefore use the separable padded-cost model of
+Section~\ref{sec:system} for the MoE model. For dense models the same sweep confirms that a padded step costs
+within 10\% of $c(s)$ (Fig.~\ref{fig:padded}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig/padded.pdf}
+\caption{What a padded step costs. Blue: $b$ real tokens run with a graph of exactly $b$. Orange: the
+same $b$ real tokens padded to a 512 graph. For the dense model, a padded step costs almost $c(512)$
+regardless of $b$, because padded rows are real GEMM work. For the MoE model, vLLM masks padded tokens out of
+expert routing, so the cost tracks the \emph{real} batch and padding is nearly free.}
+\label{fig:padded}
+\end{figure}
+
+\begin{table}[t]
+\centering\small
+\caption{Curve characteristics. Speed-up = eager/graph time; dominated = default
+sizes $>$2\% slower than a larger default size; jumps = largest relative steps of $c$.}
+\label{tab:curves}
+\input{tab/curves}
+\end{table}
+
+\subsection{How many graphs are needed? A load sweep}\label{sec:eval-load}
+To separate the effect of the latency curve from that of a particular trace, we first evaluate
+CSS on synthetic decode-batch distributions (negative binomial, CV $\approx0.5$) with mean batch
+$\mu\in\{8,32,128,384\}$ for all eight pairs, using the measured curves (Table~\ref{tab:load}).
+The numbers in this subsection are \emph{model-based}. They measure the padding-sensitive forward time at
+short context, where padding effects are largest. Section~\ref{sec:eval-e2e} shows how much of this
+survives in end-to-end serving with long contexts.
+Three findings stand out. (i) \emph{Far fewer graphs suffice.} The optimum with
+$K$ graphs matches the 51-graph default at a median of $K=3$ and at most $K=22$, over all 32
+settings. (ii) \emph{At equal size, the default is never optimal.} The optimal 51-graph set
+is up to 11.1\% faster in GPU time. The largest gains come from 0.5B on A10G at $\mu=32$. In the latter case \emph{two} graphs (sizes 63 and 118) beat
+the full 51-graph default list by 9.4\%, and a single graph (size 93) beats it by 3.2\%. This is
+possible because the default's sizes 24--56 are dominated. (iii) \emph{Sometimes graphs
+hurt.} For 7B on L4 at $\mu=384$, capturing nothing at all is 1.7\% faster than the default list. The DP detects this through its eager tail, and it uses only the
+graphs that pay for themselves. Powers of two (10 graphs) are up to 19\% slower than the default at
+$\mu\ge128$, and eight uniformly spaced graphs are worse than the default in 28 of 32 settings.
+Both are poor ways to save graphs.
+
+\paragraph{Frontiers on real-trace histograms}
+Fig.~\ref{fig:pareto} repeats the analysis using the step-shape histograms profiled from the real traces
+(segment A). The DP frontier reaches the default's predicted cost with 1--12 graphs. The best of six
+heuristics at each $K$ (uniform, geometric, thinned default, quantiles, Lloyd, top-$K$ frequent) is erratic:
+adding a graph often makes it worse, because no heuristic sees the latency curve. Greedy marginal selection
+follows the DP closely on these instances, but it is not exact (Section~\ref{sec:theory}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig/pareto.pdf}
+\caption{Model-predicted GPU time (relative to the vLLM default, at $K=51$) vs.\ number of graphs, for the
+profiled histograms of five end-to-end configurations. ``Best heuristic*'' is the pointwise best of six
+heuristics, an optimistic oracle choice. Differences below about 1\% are within the model's resolution
+(Section~\ref{sec:eval-e2e}).}
+\label{fig:pareto}
+\end{figure}
+
+\paragraph{Robustness to load shifts}
+A set fitted to one load can be badly wrong at another. Fitting $K=8$ at $\mu=8$ and serving at
+$\mu=384$ costs up to $+145\%$ GPU time, because the large batches run eagerly. Across all off-diagonal
+(fit, test) load pairs, the median regret against the test load's own optimum is 3.1\% for $K=8$ and 2.3\% for $K=16$.
+The remedy follows from the formulation. Fit to the \emph{long-run} histogram, i.e.\ the mixture of loads
+the instance will see, rather than to a snapshot. A 16-graph set optimised for the uniform mixture of
+the four loads is never more than 0.34\% slower than the 51-graph default at \emph{any} of the four loads
+(median $-0.8\%$), on all eight (model, GPU) pairs. With 8 graphs the worst case is $+3.4\%$.
+
+\begin{table}[t]
+\centering\small
+\caption{Model-based load sweep. $K^\star$: smallest number of graphs at which the optimal
+set matches vLLM's 51-graph default. Columns show the GPU-time change vs the default (negative is
+better).}
+\label{tab:load}
+\input{tab/load}
+\end{table}
+
+
+\subsection{How many graphs are worth their start-up cost?}\label{sec:eval-priced}
+\paragraph{Cost of a capture set}
+Table~\ref{tab:capcost} measures start-up cost directly for evenly spread sets of $K$ sizes. Capture time is linear in $K$:
+0.56\,s $+$ 37\,ms per size for the 0.5B model, and 0.97\,s $+$ 135\,ms per size for 7B. Each size adds about 4\,MiB of graph
+pool. The KV-cache cost is larger than the pool sizes suggest, because vLLM also reserves activation memory per captured
+shape. For 7B on L4, 8 sizes cost 4.2\% of KV capacity, 16 cost 5.1\%, 64 cost 10.6\% and 512 cost 61\%. The default
+list of 51 sizes therefore costs this model roughly twice the KV capacity of an 8--16-graph set.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Measured start-up cost of capture sets of $K$ evenly spread sizes (capture time and graph-pool size from
+vLLM's log; KV capacity relative to running without graphs).}
+\label{tab:capcost}
+\input{tab/capcost}
+\end{table}
+
+\paragraph{Pricing start-up}
+Comparing whole engine start-ups with all 512 sizes and with none gives the full start-up cost per size, including
+per-shape compilation and warm-up besides capture proper: $\tau=104$--$347$\,ms per size (Table~\ref{tab:priced}).
+This is 5--18\,s of start-up for the default list, and it is paid again on every cold start or scale-out. With all 512 sizes,
+the KV cache shrinks by 14\% (0.5B) to 74\% (7B). The priced variant CSS-$\lambda$
+(Section~\ref{sec:theory}) turns this into a decision rule. For an instance expected to serve for $H$
+seconds at step time $\bar c$, set $\lambda=\tau\bar c/H$ and solve $\min_K\Opt(K)+\lambda K$.
+Table~\ref{tab:priced} lists the resulting optimal $K$. An instance that lives for one minute,
+as is typical of serverless bursts, should capture between 0 and 12 graphs. A one-hour instance should capture
+8--51, and the default's 51 is justified mainly for day-long instances of the dense models. For the 7B model on L4, the
+optimum for a one-minute instance is to capture \emph{nothing}. No fixed list can be right
+across these lifetimes, and the DP's convex frontier makes the choice a one-line computation.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Start-up-priced selection. $\tau$: measured start-up time per captured size; KV lost: KV-cache
+capacity lost when capturing all 512 sizes. The last four columns give the optimal number of graphs
+when capture time is amortised over the instance lifetime (decode workload with mean batch 32 / 128).}
+\label{tab:priced}
+\input{tab/priced}
+\end{table}
+
+
+\subsection{End-to-end serving on production traces}\label{sec:eval-e2e}
+Table~\ref{tab:e2e} reports full vLLM runs on held-out trace segments. Each configuration is a
+GPU, model, trace and arrival rate. \emph{$\Delta$GPU (graph steps)} is the change in summed
+forward time over steps that a graph can serve ($\le$512 tokens), relative to the default list.
+\emph{$\Delta$GPU (all)} also includes prefill chunks above 512 tokens, which run eagerly under every set.
+The repeated default run measures noise. It is within $\pm0.3\%$ in graph-step GPU time in every configuration, and on two of
+the configurations whose KV cache is pinned, it is bit-identical (zero noise).
+
+Four findings stand out.
+
+\emph{(1) A few well-chosen graphs match or beat the default.} Across all eight configurations, \sysname's
+8--16-graph sets are within $-1.3\%$ to $+1.2\%$ of the 51-graph default in graph-step GPU time
+($-1.6\%$ to $+0.9\%$ in total GPU time). They need only 20--67\% of the default's capture time and 29--58\% of its
+graph memory. In the two zero-noise configurations, the optimised sets are strictly better than the default.
+On A10G/7B/Azure-conv, they cut total GPU time by 1.4--1.6\%, raise throughput by 1.2--1.6\% and lower mean TTFT by
+5--7\%, while capturing in 2--3\,s instead of 9\,s. On A10G/0.5B/BurstGPT, every \sysname\ set (8--51 graphs) lowers GPU time by
+0.06--0.14\%, mean TPOT by 1.6\% (4.35--4.37 vs.\ 4.43\,ms) and P99 TPOT by 9\% (7.3 vs.\ 8.0\,ms).
+
+\emph{(2) Naive small sets do not.} At the same budget, eight uniformly spaced graphs cost up to
+$+19.6\%$ graph-step GPU time (L4/1.5B/Azure-code, whose decode batches are small and are all padded to
+64). They cost $+12.1\%$ on A10G/0.5B, where mean TPOT also rises by 30\%, $+5.8\%$ on A10G/1.5B and $+5.2\%$ on L4/0.5B/BurstGPT.
+Powers of two cost up to $+2.4\%$ in graph-step and $+4.4\%$ in decode GPU time. Reducing the graph count is safe only if
+the remaining graphs are chosen for the workload.
+
+\emph{(3) At equal size, the default is close to optimal on these traces.} \sysname$_{51}$ differs from
+the default by $-1.0\%$ to $+0.5\%$. The model predicted gains of 0.6--2.6\% for the dense
+configurations from the short-context curves. Part of the gap has a clear mechanism. In real serving, every decode step also
+performs attention over contexts of hundreds to thousands of tokens, and the capture set does not change that work,
+so padding effects are diluted. We conjecture that the kernel-selection effects which make the short-context curves
+non-monotone (Fig.~\ref{fig:zoom}) also shift when the attention kernels see long contexts. Measuring curves at
+trace-like context lengths is the obvious next step. The cost model reliably predicts
+large effects; for uniform spacing on L4/1.5B it predicted $+0.48$\,s and we measured $+0.84$\,s. It does not
+resolve differences below about 1\%.
+
+\emph{(4) Start-up and memory are where most of the savings are.} For the 7B model, the default list takes 9--10\,s of
+capture per start, against 2--3\,s for 8--16 graphs, and roughly twice their KV-cache cost
+(Table~\ref{tab:capcost}). For long-lived servers on long-context traffic, the main benefit of \sysname\ is therefore not
+faster steps but fewer graphs at no loss. The priced analysis of Section~\ref{sec:eval-priced} quantifies when this matters.
+
+\begin{table}[p]
+\centering\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{End-to-end results on A10G, on held-out trace segments (requests 600--1199). Sets are fitted on
+requests 0--599. $\Delta$ values are relative to the vLLM default list; capture time and graph memory are
+from vLLM's start-up log. $^\dagger$: KV-cache size pinned to the same value for every set (see the paragraph on cold compilation);
+other configurations let vLLM size the KV cache, which then differs by at most 2.6\% between sets, on loads
+that were not KV-bound.}
+\label{tab:e2e}
+\input{tab/e2e_a10g}
+\end{table}
+
+\begin{table}[p]
+\centering\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{Table~\ref{tab:e2e}, continued: end-to-end results on L4.}
+\label{tab:e2e-l4}
+\input{tab/e2e_l4}
+\end{table}
+
+\subsection{When do larger capture sizes help?}\label{sec:eval-ceiling}
+vLLM contributors observed that adding large sizes (``up to 2K/4K'') helps some MoE models but slows dense
+models down~\cite{vllm62556}. CSS explains this, because the eager tail lets the DP decide where the graph region should
+end. We extended the mixed-step curves to 2048 tokens at a stride of 32 (Fig.~\ref{fig:ceiling}). For dense models on both GPUs,
+graphs stop paying off at almost exactly the current ceiling. Above about 520 tokens, graph and eager time agree
+within noise ($\pm7\%$), because the step is long enough to hide launch latency. Extending the ceiling therefore cannot gain
+much, but coarse large sizes can cost a lot. Mixed steps of 513--1023 tokens that previously ran eagerly are now padded to 1024.
+
+We tested this end to end on L4/0.5B/Azure-conv, where 72\% of mixed steps exceed 512 tokens, with the KV cache pinned.
+Appending $\{1024,1536,2048\}$ to the default list, as in the community experiments, raised GPU time on steps above 512
+tokens by 9.0\%, mean TPOT by 7.8\% and mean TTFT by 10\%. Our model had predicted $+12\%$ on those steps. The DP-chosen
+extension, 21 extra sizes between 544 and 1792, was neutral: $+0.6\%$ on large steps and $+0.1\%$ in total, within noise,
+consistent with its predicted gain of under 1\%. The A10G behaves the same way. On the profiled histograms the model predicts that the coarse
+extension costs 8.6\% (0.5B) and 4.4\% (1.5B) on large steps, and that the best fine extension gains at most 1.4\%.
+For these models, then, CSS answers ``should we raise the ceiling?'' with \emph{no}. It will answer \emph{yes} exactly when the measured eager/graph ratio stays above 1 beyond the current ceiling. This
+is plausibly the case for the large MoE models with many small kernels for which~\cite{vllm62556} reports gains, but we could
+not test those models on our GPUs.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\linewidth]{fig/ceiling.pdf}
+\caption{Graph benefit (eager / PIECEWISE-graph time) for mixed steps of up to 2048 tokens. Beyond the default ceiling of
+512, graphs no longer save time for these dense models, but coarse large sizes still add padding.}
+\label{fig:ceiling}
+\end{figure}
+
+\paragraph{A pitfall: the memory profiler and cold compilation}
+In our first runs, an optimised set occasionally received up to 16\% less KV cache than the
+default (7B on L4). The cause was not the graphs themselves, whose measured pools differed by
+0.03\,GiB. The cause was vLLM's start-up memory profiler. On the first start with a new set of
+shapes, \texttt{torch.compile} compiles kernels for those shapes, and the transient memory is booked as
+``peak activation''. That figure rose from 0.65 to 1.4\,GiB, and the KV cache shrank by the
+difference. A second start with the same shapes, and therefore a warm compile cache, does not show the effect. In
+one pair of identical sets we measured 0.58 vs.\ 0.26\,GiB. Deployments that change their
+capture list should therefore warm the compile cache before sizing the KV cache, or pin
+\texttt{num\_gpu\_blocks}. For the configurations marked $\dagger$ in Table~\ref{tab:e2e}, we pin the KV-cache
+size to the same value in every run, so that only the capture set differs.
+

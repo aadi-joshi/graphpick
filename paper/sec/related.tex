@@ -1,0 +1,52 @@
+\section{Related Work}\label{sec:related}
+
+\paragraph{Choosing shapes in serving engines}
+All engines we know of hard-code their shape sets. vLLM's list and its ceiling rule have
+been revised several times, through raising the Blackwell ceiling to 1024~\cite{vllm49390},
+a 512-token floor for small \texttt{max\_num\_seqs}~\cite{vllm60264} and speculative-decoding
+fixes, and the question of when larger shapes help is still open~\cite{vllm62556}.
+TensorRT-LLM moved from a doubling list to a $+64$ list after a manual sweep on GB200, and it lists
+automatic tuning from concurrency logs as future work~\cite{trtllm-blog}. SGLang derives
+its maximum from GPU memory~\cite{sglang-blog}. vllm-ascend once trimmed its list with a
+heuristic to fit NPU stream limits~\cite{vllmascend}. vLLM's self-benchmarking RFC measures
+latency at the configured shapes but leaves the choice to the user~\cite{vllm55259}. LENS
+predicts NPU latency for a \emph{given} bucket set and observes that latency is
+non-monotone in bucket size and that memory bounds the bucket count~\cite{lens2026}.
+TF-Serving~\cite{tfserving}, Neuron~\cite{neuron} and TPU runtimes~\cite{vllmtpu} expose the
+same decision as user-supplied buckets. Our work provides the missing optimiser. Its
+inputs are exactly the measurements those systems already collect.
+
+\paragraph{Making graphs cheaper or more flexible}
+Foundry~\cite{foundry} and Medusa~\cite{medusa} materialise captured graphs offline so that
+cold starts skip capture. ServerlessLLM~\cite{serverlessllm} attacks checkpoint loading.
+Grape~\cite{grape} compresses graph metadata to cut graph memory for dynamic DNNs.
+PyGraph~\cite{pygraph} and PyTorch~2~\cite{pytorch2} provide compiler support for capture.
+PolyGraph~\cite{polygraph} replaces many shapes with one maximum-size graph whose
+plan-aware kernels exit early on inactive tiles. This requires custom kernels, and the
+paper explicitly leaves the trade-off between multiple buckets and inactive guards outside
+its scope. All of these change the per-graph costs $m(s)$ and $\tau(s)$, or the latency
+curve $c$. None of them chooses which shapes to keep. They are complementary to \sysname:
+cheaper graphs move the optimum towards larger $K$, and \sysname\ finds it.
+
+\paragraph{Padding and bucketing}
+BucketServe~\cite{bucketserve} groups requests into sequence-length buckets whose
+boundaries follow a conditional-mean (Lloyd-like) rule. We include this rule as a
+baseline. TurboTransformers~\cite{turbotransformers} uses a DP to form padded batches.
+CoRun~\cite{corun} pads for determinism. LAPS~\cite{laps} reports that prefill graphs take
+8--12\,s each, which limits how many can be kept. Dynamic-shape compilers (Nimble~\cite{nimble-shen},
+DietCode~\cite{dietcode}) choose kernels per shape range, and ``From Roofline to
+Ruggedness''~\cite{ruggedness} pads GEMMs to faster nearby shapes with a DP. These
+works optimise kernels or batches. CSS optimises the set of whole-model executables
+under the engine's dispatch rule and a memory or start-up budget.
+
+\paragraph{Algorithmic foundations}
+Optimal partitioning of a line by DP dates back to Bellman~\cite{bellman1961}, and it
+underlies V-optimal histograms~\cite{jagadish1998}, optimal scalar
+quantisation~\cite{wu1991} and 1-D $k$-median~\cite{hassintamir,gronlund2017}. The
+quadrangle inequality behind Knuth's optimal binary search trees~\cite{knuth1971,yao1980},
+SMAWK~\cite{smawk}, and $k$-link paths in Monge DAGs~\cite{aggarwal1994,bein1992} give the
+speed-ups we use. Our contribution on this side is the mapping and its corner cases.
+The objective is a measured, non-monotone running time with an eager tail, not a
+distance. The dominance lemma restores the Monge property. The Monge condition holds for any
+per-shape cost that is monotone in the bucket. And the memory-weighted variant is shown to be
+knapsack-hard.

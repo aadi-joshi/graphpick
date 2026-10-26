@@ -1,0 +1,30 @@
+\section{Discussion and Conclusion}\label{sec:conclusion}
+
+\paragraph{Limitations}
+(i) Our measurements are limited to two 24\,GB GPUs and models of up to 7B parameters. The
+effects that motivate the problem (graph memory in the GBs, minutes of capture) are largest
+on multi-GPU deployments of large MoE models, where we could not run. The algorithms take
+measured curves as input and do not depend on scale. (ii) The step-shape histogram
+depends on the capture set itself, because faster steps change batching. We profile once with the default
+set and do not iterate. The size of this feedback effect is not quantified here; the small end-to-end
+differences between sets suggest that it is small. (iii) The mixed-step curve is measured with pure prefills. Attention
+work in mixed steps does not depend on the padded size, so it cancels in comparisons
+between sets, but it adds noise to absolute predictions. (iv) We optimise expected step time.
+Tail-latency objectives would require a different, non-additive cost. (v) The cost model's resolution is about 1\%. It is
+estimated from five samples per size, and predicted differences below that did not reproduce end to end. (vi) Each
+end-to-end configuration was run once (plus a repeated default to estimate noise). Repeated runs with
+confidence intervals are future work.
+
+\paragraph{Conclusion}
+Which shapes to capture is a small decision that affects every forward pass of a serving
+engine. It has been made by hand in every engine we examined. We showed that it is a
+shortest $K$-link path problem on a line. After the dominance lemma removes the effect of
+non-monotone measured curves, the problem is Monge, so it can be solved in $O(KN)$ time with a
+convex frontier. Under per-graph memory budgets it becomes knapsack-hard, yet it remains
+pseudo-polynomially solvable. Applied to real measurements and traces, the optimiser finds sets that are
+3--6$\times$ smaller than the defaults and equally fast end to end. Naive small sets lose up to 20\%. The
+convex frontier turns ``how many graphs?'' into a one-line rule that depends on the instance's lifetime.
+Our measurements also show the limits of the approach. Padding effects that are large in short-context
+micro-benchmarks shrink to around 1\% on long-context traffic, so for long-lived servers the main payoff is fewer
+graphs, not faster steps. The same algorithms apply unchanged to the bucket sets of TPU, NPU and
+Inferentia runtimes.

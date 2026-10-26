@@ -1,0 +1,25 @@
+LLM inference engines execute their models as a small library of fixed-shape CUDA graphs
+(or XLA, Neuron or ACL executables on TPUs and NPUs), and they pad every batch up to the
+nearest captured shape. Which shapes to capture is a real trade-off. Missing shapes waste GPU time on
+padding or fall back to slow eager execution, while every captured shape costs start-up time and
+device memory taken from the KV cache. Today every engine hard-codes this list. We formalise
+\emph{capture-set selection} over measured latency curves and a workload's step-shape histogram, and
+show that it is a minimum-weight $K$-link path problem on a line. We prove a dominance lemma that
+lets us replace non-monotone measured curves by their suffix minimum. The resulting segment cost is
+Monge, so the problem is solvable exactly in $O(KN)$ time with a convex cost-versus-$K$ frontier,
+which also yields an exact rule for how many graphs are worth their start-up cost. With per-graph memory
+budgets the problem becomes weakly NP-hard (by reduction from knapsack), and we give a
+pseudo-polynomial exact algorithm. Measurements of four models (dense and mixture-of-experts) on
+NVIDIA A10G and L4 GPUs with vLLM show that real latency curves are non-monotone staircases. Up
+to 10 of vLLM's 51 default sizes are slower than a larger default size, and the benefit of graphs ranges from
+$4.5\times$ to none. Across 32 model, GPU and load settings, the optimal set matches the default with a median of 3
+graphs (at most 22), and the optimal 51-graph set is up to 11.1\% faster in GPU time (model-based). End to
+end, on held-out segments of three production traces in eight configurations, 8--16 optimised graphs stay within
+$-1.3\%$ to $+1.2\%$ of the 51-graph default's GPU time, with 20--67\% of its capture time and 29--58\% of its graph
+memory. In the configurations where run-to-run noise is zero, they are strictly better. For a 7B model they raise throughput by up to
+1.6\% and cut mean time-to-first-token by 5--7\%. For a 0.5B model they cut P99 time-per-output-token by 9\%.
+Naively spaced sets of the same size lose up to 19.6\% GPU time. The formulation also settles an open engine question,
+when to capture beyond the current ceiling. For dense models on our GPUs it predicts no gain, and the naive extension that
+practitioners tried raises time-per-output-token by 7.8\% end to end. We also report two pitfalls that a
+capture-set optimiser must handle: MoE engines mask padded tokens, so padding is nearly free there; and cold
+compilation of new shapes can silently shrink the KV cache by up to 16\%.

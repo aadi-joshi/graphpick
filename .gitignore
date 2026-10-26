@@ -1,0 +1,32 @@
+# private planning notes
+context/
+
+# archives (full backups live in S3)
+*.tgz
+*.zip
+
+# python
+__pycache__/
+*.pyc
+
+# LaTeX build artefacts
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.spl
+*.synctex.gz
+!results/logs/*.log
+
+# presentations
+*.pptx
+*.ppt
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
