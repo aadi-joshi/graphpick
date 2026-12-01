@@ -529,3 +529,89 @@ class Multi:
                 break
             S.append(bs)
         return sorted(S)
+
+
+# ----------------------------------------------------------------------------
+# split capture grids (vLLM >= 0.34): one CSS instance per graph family
+# (decode request counts, prefill token counts, ...), coupled only by a budget.
+# ----------------------------------------------------------------------------
+def frontier(mm: "Multi", Kmax: int, ceiling=None):
+    """OPT(k), k = 0..Kmax, for one family (exact layered DP, any per-item costs).
+    values[k] = min cost with at most k graphs; with `ceiling`, any non-empty set must
+    contain the ceiling as its largest shape (shapes above it run eagerly), which makes
+    the frontier convex for Monge families. Returns (values, sets)."""
+    cand = mm.cand if ceiling is None else mm.cand[mm.cand <= ceiling]
+    if ceiling is not None:
+        assert int(cand[-1]) == int(ceiling), "ceiling must be a candidate shape"
+    L = len(cand)
+    idx = np.concatenate([[0], cand])
+    tails = np.array([mm.tail_at(int(x)) for x in idx])
+    prev = np.full(L + 1, INF); prev[0] = 0.0
+    best = (float(mm.tail_at(0)), [])
+    vals, sets, args = [best[0]], [[]], []
+    for k in range(1, min(Kmax, L) + 1):
+        cur = np.full(L + 1, INF); arg = np.zeros(L + 1, dtype=int)
+        for q in range(1, L + 1):
+            v = prev[:q] + mm.seg(idx[:q], int(idx[q]))
+            a = int(np.argmin(v)); cur[q], arg[q] = v[a], a
+        args.append(arg)
+        tot = cur + tails
+        q = (int(np.argmin(tot[1:])) + 1) if ceiling is None else L
+        if tot[q] < best[0] - 1e-12:
+            S, qq, kk = [], q, k
+            while kk > 0 and qq > 0:
+                S.append(int(idx[qq])); qq = args[kk - 1][qq]; kk -= 1
+            best = (float(tot[q]), sorted(S))
+        vals.append(best[0]); sets.append(best[1])
+        prev = cur
+    while len(vals) <= Kmax:
+        vals.append(vals[-1]); sets.append(sets[-1])
+    return np.array(vals), sets
+
+
+def is_convex(vals, tol=1e-9):
+    v = [x for x in vals if x < INF]
+    return all(v[i - 1] - v[i] >= v[i] - v[i + 1] - tol * max(1.0, abs(v[i])) for i in range(1, len(v) - 1))
+
+
+def allocate(fronts, K, weights=None):
+    """Split a budget of K graphs (or K units, with integer per-graph `weights`) across
+    families with frontiers fronts[f][k] (min cost with at most k graphs). Exact DP over
+    (family, units used), O(F K^2). Returns (cost, per-family counts)."""
+    F = len(fronts)
+    w = [1] * F if weights is None else [int(x) for x in weights]
+    dp = np.full((F + 1, K + 1), INF); dp[0, 0] = 0.0
+    arg = np.zeros((F + 1, K + 1), dtype=int)
+    for f in range(F):
+        fr = np.asarray(fronts[f], float)
+        for u in range(K + 1):
+            if dp[f, u] == INF:
+                continue
+            for k in range(min(len(fr) - 1, (K - u) // w[f]) + 1):
+                v, t = dp[f, u] + fr[k], u + k * w[f]
+                if v < dp[f + 1, t]:
+                    dp[f + 1, t], arg[f + 1, t] = v, k
+    t = int(np.argmin(dp[F])); cost = float(dp[F, t])
+    counts = [0] * F
+    for f in range(F, 0, -1):
+        k = int(arg[f, t]); counts[f - 1] = k; t -= k * w[f - 1]
+    return cost, counts
+
+
+def allocate_greedy(fronts, K):
+    """Greedy: give each next graph to the family with the largest marginal gain.
+    Optimal when every frontier is convex (separable convex resource allocation)."""
+    k = [0] * len(fronts)
+    for _ in range(K):
+        gains = [(fr[k[i]] - fr[k[i] + 1]) if k[i] + 1 < len(fr) else -INF for i, fr in enumerate(fronts)]
+        i = int(np.argmax(gains))
+        if gains[i] <= 0:
+            break
+        k[i] += 1
+    return float(sum(fr[k[i]] for i, fr in enumerate(fronts))), k
+
+
+def priced(fronts, lams):
+    """min sum_f OPT_f(k_f) + lam_f * k_f: separable, one argmin per family."""
+    ks = [int(np.argmin(np.asarray(fr) + lam * np.arange(len(fr)))) for fr, lam in zip(fronts, lams)]
+    return float(sum(fr[k] for fr, k in zip(fronts, ks))), ks

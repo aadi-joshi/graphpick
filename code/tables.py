@@ -5,11 +5,12 @@ import cssel as C, evaluate as E
 MN = {"q05": "Qwen2.5-0.5B", "q15": "Qwen2.5-1.5B", "q7": "Qwen2.5-7B", "olmoe": "OLMoE-1B-7B"}
 GN = {"a10g": "A10G", "l4": "L4"}
 cs = json.load(open("res/curve_stats.json"))
-L = [r"\begin{tabular}{llrrrrl}", r"\toprule",
-     r"GPU & Model & $c(1)$ ms & speed-up@1 & speed-up@512 & dominated & largest jumps (size: \%)\\", r"\midrule"]
+L = [r"\begin{tabular}{@{}llrrrrl@{}}", r"\toprule",
+     r"GPU & Model & $c(1)$ (ms) & $\times$@1 & $\times$@512 & dom. & largest jumps (size:\,\%)\\", r"\midrule"]
 for r in cs:
     j = ", ".join(f"{a}:{b:.0f}" for a, b in sorted(zip(r["jumps"], r["jumpsize"]), key=lambda x: -x[1])[:3])
-    L.append(f"{GN[r['gpu']]} & {MN[r['model']]} & {r['c1']:.1f} & {r['speed1']:.2f} & {r['speed512']:.2f} & {r['n_dom_default']} & {j}\\\\")
+    mn = MN[r["model"]].replace("Qwen2.5-", "Q").replace("-1B-7B", "")
+    L.append(f"{GN[r['gpu']]} & {mn} & {r['c1']:.1f} & {r['speed1']:.2f} & {r['speed512']:.2f} & {r['n_dom_default']} & {j}\\\\")
 L += [r"\bottomrule", r"\end{tabular}"]
 open("res/tab_curves.tex", "w").write("\n".join(L))
 ls = json.load(open("res/load_sweep.json"))
