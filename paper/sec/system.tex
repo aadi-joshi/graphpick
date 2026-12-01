@@ -1,0 +1,105 @@
+\section{\sysname: Measure, Profile, Optimise, Configure}\label{sec:system}
+
+\sysname{} is about 1{,}300 lines of Python around unmodified vLLM (solvers, curve sweeps, workload
+profiling and configuration). It has four stages.
+
+\subsection{What does a padded step cost?}\label{sec:padcost}
+The optimiser needs $h_n(s)$, the cost of a step with $n$ real items replayed on the graph of size
+$s\ge n$. The common assumption, ours included in the first version of this work, is $h_n(s)=c(s)$:
+a padded step costs what a full step of size $s$ costs. We measured $h_n(s)$ directly by capturing a
+\emph{single} graph $s$ and running batches of every size $n\le s$ through it, and compared it with the
+exact-size curve $c(n)$ (every size captured). Fig.~\ref{fig:padmodel} plots the measured padding
+increment $h_n(s)-c(n)$ against the full-graph model's prediction $c(s)-c(n)$. Three effects appear.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig34/padmodel.pdf}
+\caption{What padding really costs (Qwen3-0.6B, L4, vLLM~0.34). Orange: the increment predicted by
+the full-graph model $h_n(s)=c(s)$. Blue: measured, by capturing only the graph $s$ and running every
+smaller batch through it. Left and centre: decode steps padded to the 64-request graph at contexts of 16
+and 1{,}024 tokens; at long context the full-graph model overstates padding by up to $21\times$. Right:
+token-keyed (PIECEWISE) steps padded to the 2{,}048-token graph.}
+\label{fig:padmodel}
+\end{figure*}
+
+\emph{(1) Padded decode slots are cheap.} At a context of 16 tokens, a Qwen3-0.6B decode step with 64
+real requests costs 1.40\,ms more than one with a single request, but padding a single request to the
+64-request graph costs only 0.47\,ms. Padded requests have no KV cache and skip attention, KV writes
+and other per-request work; only the dense GEMM rows remain. The full-graph model overstates this
+padding cost by $3\times$, and by more at long contexts, where per-request attention dominates the step
+(at 1{,}024 tokens of context, each real request adds about 0.5\,ms on an L4). Mixture-of-experts models
+are the extreme case: vLLM masks padded tokens out of expert routing, so in our vLLM~0.32 measurements
+one OLMoE-1B-7B request padded to the 512-token graph cost 13.1\,ms against 56.2\,ms for 512 real tokens.
+
+\emph{(2) Padding a tiny batch into a large decode graph freezes the attention schedule.} At a context of
+1{,}024 tokens the full-graph model predicts 30.5\,ms for padding one request to the 64-request graph,
+because 63 phantom requests would each attend over 1{,}024 tokens. The measured cost is 1.46\,ms, but that is
+still a 28\% slower step, and for two or three requests it stays above 1\,ms, while for 4--64 requests it averages 0.46\,ms
+(range 0.0--1.1\,ms). We attribute
+this to the attention kernel. A FULL graph fixes its launch configuration (grid and, for split-KV
+kernels, the split count) for the captured batch, so a single long request no longer gets the parallel
+schedule it gets in its exact-size graph. Padding a long-context request into the
+256-request graph costs 3.6\,ms (69\%).
+
+\emph{(3) Padded prefill rows are real work.} PIECEWISE graphs exclude attention, so padding a prefill
+step adds only GEMM and element-wise rows, but those are paid in full. Padding a short prefill to the
+512-token graph costs \emph{more} than a real 512-token prefill (11.3--12.2 vs 10.5\,ms on an L4), whereas
+padding it to the 2{,}048-token graph costs about 40\,ms against the 50\,ms the full-graph model predicts,
+because a real 2{,}048-token prefill also pays causal attention over all its tokens. The full-graph model is
+therefore wrong in both directions, and the exact prefill curve is itself non-monotone (480 tokens cost
+12.1\,ms, 512 cost 10.5\,ms).
+
+\paragraph{A separable model}
+All three effects are captured by the separable form~\eqref{eq:sep} with
+\begin{equation}\label{eq:g}
+\begin{gathered}
+b(n)=c(n)+g(n),\qquad d(s)=-g(s),\\
+g(n)=h_n(s_{\max})-c(n),
+\end{gathered}
+\end{equation}
+that is, the exact-size cost plus the difference of two ``pad-to-the-largest-graph'' increments. It needs
+two sweeps per family: one exact (every size captured) and one padded (only $s_{\max}$ captured). We
+regularise $g$ with an isotonic fit (padding increments do not grow as $n$ approaches $s_{\max}$), which
+removes measurement noise that the optimiser would otherwise exploit and makes $d$ non-decreasing, so
+the family is Monge (Theorem~\ref{thm:monge}). To test separability we captured two further sets,
+$\{4,16,64\}$ and $\{2,8,32,64\}$, and predicted every step from the exact and pad-to-64 sweeps. For
+$n\ge4$ the predictions are within 0.06--0.08\,ms on average (worst $0.28$\,ms; steps take
+7--36\,ms). For $n\le3$ the model over-predicts by up to 0.9\,ms, which is conservative: it only makes the
+optimiser keep the smallest decode sizes, as every sensible set does anyway.
+
+\subsection{Curve measurement (once per model and GPU)}
+For the decode family we start vLLM with every request count $1..256$ captured (all of $1..64$, then
+every fourth size) and, for each size $b$, submit $b$ fresh requests whose prompts have the
+workload's typical context length $L$. Each request gets enough output tokens that all $b$ requests decode
+together for five steps after the last prefill; we then abort the round. At large $b$ the context is
+capped so that $b$ requests fit in the KV cache, which is exactly the region real serving can reach.
+The padded sweep repeats this with only the largest decode graph captured. For the token-keyed family we
+time pure prefills of $t$ tokens, one request at a time ($t\le2048$, 97 sizes), with every size captured,
+with only the largest captured, and with no graphs (the fallback cost $e$). Timing uses CUDA events
+around the forward pass. One curve takes 1--20 minutes on an L4, mostly prefill of the long prompts.
+
+\subsection{Workload profiling}
+A short replay of the target workload with vLLM's default lists records, for every engine step, the
+number of scheduled requests and tokens and their summed context. Steps in which every request contributes
+one token are uniform decode steps (decode family, keyed by requests); all others are token-keyed. This
+yields the histograms $p^{\mathrm d}$ and $p^{\mathrm m}$, and the mean decode context that selects
+which decode curve to use. In production the histogram is a by-product of normal serving and can be read
+from logs, as TensorRT-LLM proposes~\cite{trtllm-blog}.
+
+\subsection{Optimisation and configuration}
+\sysname{} builds one CSS instance per family with the model~\eqref{eq:g}. The decode ceiling is the
+smallest measured size at or above $1.5\times$ the largest decode batch seen in the profile, which keeps the
+rare larger batches on token-keyed graphs rather than wasting a decode graph on them; the token-keyed
+ceiling is left to the optimiser, which can stop capturing where graphs stop paying off. It computes
+each family's frontier (Algorithm~\ref{alg:gp}) and splits a budget of $K$ graphs exactly
+(Theorem~\ref{thm:alloc}), or minimises step time plus a start-up price per graph. The output is passed
+verbatim to vLLM as \texttt{decode\_cudagraph\_capture\_request\_sizes} and
+\texttt{prefill\_cudagraph\_capture\_token\_sizes}; no engine change is needed. Because vLLM dispatches
+smallest-fit, Lemma~\ref{lem:dom} guarantees that the stock dispatcher serves the chosen sets
+optimally. The whole optimisation takes under a second (Section~\ref{sec:eval-runtime}).
+
+\paragraph{Correctness checks}
+All solvers (naive, divide and conquer, SMAWK, budgeted, priced, multi-family) were checked against
+exhaustive enumeration on random instances with up to 10 shapes, including non-monotone costs, and
+against the HiGHS ILP on 240 instances; the knapsack gadget of Theorem~\ref{thm:np} was checked on 300
+random knapsack instances. All agreed exactly.

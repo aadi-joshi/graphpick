@@ -1,0 +1,225 @@
+\section{Algorithms and Complexity}\label{sec:theory}
+
+\subsection{CSS is a shortest $K$-link path}
+Let $F_j=\sum_{n\le j}p_n$ and $T(j)=\sum_{n>j}p_n e(n)$ (prefix and suffix sums, $F_0=0$). For
+$S=\{s_1<\dots<s_k\}$ and $s_0=0$, the shapes in $(s_{i-1},s_i]$ are exactly those padded to $s_i$, so
+\begin{equation}\label{eq:seg}
+C(S)=\sum_{i=1}^{k} w(s_{i-1},s_i)+T(s_k),\quad w(i,j)=\sum_{n=i+1}^{j}p_n h_n(j).
+\end{equation}
+CSS is therefore a minimum-weight path with at most $K$ edges in the DAG on nodes $\{0,\dots,N\}$ plus
+a sink $t$: edge $(i,j)$, $i<j$, has weight $w(i,j)$ and edge $(j,t)$ has weight $T(j)$. Let
+$f_k(j)$ be the cheapest way to cover $[1,j]$ with exactly $k$ graphs, the largest being $j$.
+
+\begin{theorem}[Exact DP]\label{thm:dp}
+$f_1(j)=w(0,j)$, $f_k(j)=\min_{k-1\le i<j}\{f_{k-1}(i)+w(i,j)\}$, and
+$\Opt(K)=\min\{T(0),\ \min_{k\le K,\,j\in[N]}f_k(j)+T(j)\}$. For the separable model~\eqref{eq:sep},
+$w(i,j)=(F_j-F_i)\,d(j)+(B_j-B_i)$ with $B_j=\sum_{n\le j}p_nb(n)$, so each $w(i,j)$ costs $O(1)$ after
+$O(N)$ preprocessing, and CSS is solved exactly in $O(KN^2)$ time and $O(KN)$ space. One run yields
+the whole frontier $\Opt(1),\dots,\Opt(K)$.
+\end{theorem}
+\begin{proof}
+Optimal substructure: in an optimal $k$-graph cover of $[1,j]$ whose largest graph is $j$, the other
+$k-1$ graphs form an optimal cover of $[1,i]$, where $i$ is the second-largest graph; otherwise
+replacing them lowers the cost, because by~\eqref{eq:seg} the cost of $(i,j]$ does not depend on how
+$[1,i]$ is covered. The recurrence enumerates all $i$, and the final minimum adds the eager tail
+above the largest graph.
+\end{proof}
+
+The recurrence has the same shape as the matrix-chain, optimal-partition and optimal binary search
+tree recurrences of a first algorithms course~\cite{clrs,kleinberg}. The interesting questions are which
+structure makes it faster, which structure makes the frontier well behaved, and what breaks under
+memory budgets.
+
+\subsection{Non-monotone curves: the dominance lemma}\label{sec:dom}
+Measured graph costs are not monotone in $s$ (Section~\ref{sec:eval-curves}): a larger graph is
+sometimes faster because cuBLAS and Triton pick a different kernel. Let
+$\hat d(s)=\min_{t\ge s}d(t)$ be the suffix minimum and $a(s)$ a shape attaining it.
+
+\begin{lemma}[Dominance]\label{lem:dom}
+Under~\eqref{eq:sep} and A1, CSS with graph cost $d$ and CSS with the non-decreasing cost $\hat d$
+have the same optimal value. If $S'$ is optimal for $\hat d$, then $S=\{a(s):s\in S'\}$ is optimal for $d$
+and $|S|\le|S'|$.
+\end{lemma}
+\begin{proof}
+Since $\hat d\le d$ pointwise, $C_{\hat d}(X)\le C_d(X)$ for every $X$, so $\Opt_{\hat d}\le\Opt_d$.
+Conversely, let $n$ be covered in $S'$ by $s'=\sigma_{S'}(n)$, at cost $b(n)+\hat d(s')$. The shape
+$a(s')\ge n$ is in $S$, so $t=\sigma_S(n)\le a(s')$, and $t=a(s'')$ for some $s''\in S'$. If $s''\le s'$,
+then $d(t)=\hat d(s'')\le\hat d(s')$ because $\hat d$ is non-decreasing. If $s''>s'$, then
+$a(s')\ge t\ge s''$, so $a(s')$ competes in the minimum defining $\hat d(s'')$ and
+$d(t)=\hat d(s'')\le d(a(s'))=\hat d(s')$. A shape $n>\max S'$ that $S$ covers is served by some
+$a(s'')$ with $s''<n$, at cost $b(n)+\hat d(s'')\le b(n)+\hat d(n)\le e(n)$ by A1. Hence
+$C_d(S)\le C_{\hat d}(S')=\Opt_{\hat d}$.
+\end{proof}
+
+The lemma has a direct operational reading: \emph{a captured graph that is slower than a larger
+captured graph is useless}. Smallest-fit dispatch on an optimal set is therefore automatically
+best-fit dispatch, so the stock dispatcher serves a \sysname{} set optimally.
+
+\subsection{Monge structure: near-linear time}
+A weight $w$ on pairs $i<j$ is \emph{Monge} (satisfies the quadrangle inequality~\cite{burkard1996}) if
+$w(i,j)+w(i',j')\le w(i,j')+w(i',j)$ for all $i\le i'<j\le j'$.
+
+\begin{theorem}[Monge]\label{thm:monge}
+If every $h_n$ is non-decreasing in $s$, then $w$ in~\eqref{eq:seg} is Monge. In particular the
+separable model with $\hat d$ is Monge, and so is any sum of such weights (shared grids,
+context-mixture costs).
+\end{theorem}
+\begin{proof}
+For $i\le i'<j\le j'$ the shapes in $(i',j]$ cancel, leaving
+$w(i,j)+w(i',j')-w(i,j')-w(i',j)=\sum_{n=i+1}^{i'}p_n\big(h_n(j)-h_n(j')\big)\le0$.
+\end{proof}
+
+\begin{corollary}\label{cor:fast}
+Under Theorem~\ref{thm:monge}: (i) in every layer of Theorem~\ref{thm:dp} the optimal predecessor
+$i^\star(j)$ is non-decreasing in $j$ (Knuth--Yao monotonicity~\cite{knuth1971,yao1980}), so
+divide and conquer evaluates a layer in $O(N\log N)$; (ii) each layer is a row-minima problem on a
+totally monotone matrix, so SMAWK~\cite{smawk} evaluates it in $O(N)$ and CSS takes $O(KN)$ time;
+(iii) the priced variant with unit prices, $\min_S C(S)+\lambda|S|$, needs no cardinality index and is a
+concave least-weight-subsequence problem, solvable in $O(N)$~\cite{galilpark1990}.
+\end{corollary}
+
+\subsection{When is the frontier convex?}
+Convexity of $\Opt(k)$ in $k$ is what makes ``capture one more graph?'' a local question: the
+$(k{+}1)$-st graph is worth its price $\lambda$ iff $\Opt(k)-\Opt(k{+}1)>\lambda$, and it is what makes the
+cross-family allocation of Section~\ref{sec:alloc} greedy. Convexity is the classical property of
+$k$-link paths in Monge DAGs~\cite{aggarwal1994,bein1992}, and it is easy to assume here too. It fails
+for engines with an eager tail; the precise statement is:
+
+\begin{theorem}[Convexity]\label{thm:convex}
+Let $h_n$ be non-decreasing. (i) With a fixed ceiling $C$ (CSS-C), $\Opt_C(k)$ is convex in $k$.
+(ii) With best-fit dispatch, where a covered step may run eagerly when that is cheaper
+($h_n(s)\leftarrow\min\{h_n(s),e(n)\}$), $\Opt(k)$ is convex in $k$. (iii) With smallest-fit
+dispatch and a free ceiling, $\Opt(k)$ need not be convex, even when A1 holds and $c$ is strictly increasing.
+\end{theorem}
+\begin{proof}
+(i) We use an exchange (uncrossing) argument. Let $P=(0=a_0<\dots<a_{k-1}=C)$ be an optimal path with
+$k-1$ edges and $Q=(0=b_0<\dots<b_{k+1}=C)$ one with $k+1$ edges. Let $g(r)=b_{r+1}-a_r$. Then
+$g(0)=b_1>0$ and $g(k-1)=b_k-C<0$, so there is a last $r\le k-2$ with $g(r)\ge0$, and for it
+$i=a_r\le i'=b_{r+1}<j'=b_{r+2}<j=a_{r+1}$. Swap the tails: $P'$ follows $P$ to $i$, jumps to $j'$ and
+follows $Q$; $Q'$ follows $Q$ to $i'$, jumps to $j$ and follows $P$. Both have exactly $k$ edges and end
+at $C$, and the swap replaces the nested pair $(i,j),(i',j')$ by the crossing pair $(i,j'),(i',j)$. By the
+quadrangle inequality, $w(i,j')+w(i',j)\le w(i,j)+w(i',j')$, so
+$2\,\Opt_C(k)\le w(P')+w(Q')\le\Opt_C(k-1)+\Opt_C(k+1)$. (ii) Treat the sink as a shape $N{+}1$ with
+$h_n(N{+}1)=e(n)$. With best-fit costs, $h_n(s)\le e(n)$ for every $s$, so $h_n$ stays non-decreasing on the
+extended range, the extended weights are Monge, and (i) applies to paths ending at $N{+}1$.
+(iii) Take $N=6$, $p=(2,2,3,2,3,3)$, $c=(2,3,6,8,15,22)$ and $e=(2,15,24,8,24,22)$, with $h_n(s)=c(s)$.
+Exhaustive search gives $\Opt(0..3)=260,196,183,163$, whose marginal gains $64,13,20$ are not
+non-increasing. The eager sink edges violate the quadrangle inequality: $w(i,j)+T(i')\le T(i)+w(i',j)$
+requires $e(n)\ge c(j)$ for all $n\le i'<j$, and $e(4)=8<c(5)=15$.
+\end{proof}
+We verified (i) and (ii) on 3{,}000 random instances each, with no violation. In practice the ceiling is
+fixed by the engine configuration, or it is enumerated in an outer loop ($N$ candidates), so (i) is the
+operative statement.
+
+\subsection{Splitting a budget across graph families}\label{sec:alloc}
+With split grids (Section~\ref{sec:families}) we must choose $S_1,\dots,S_F$ with
+$\sum_f|S_f|\le K$. Let $\Opt_f(k)$ be family $f$'s frontier, computed once by Theorem~\ref{thm:dp}.
+\begin{theorem}[Allocation]\label{thm:alloc}
+(i) The optimal split is computed exactly by the DP $G_f(u)=\min_{k\le u}\{G_{f-1}(u-k)+\Opt_f(k)\}$ in
+$O(FK^2)$ time, and the whole split-grid problem in $O(K\sum_fN_f+FK^2)$ time under
+Theorem~\ref{thm:monge}. (ii) If every $\Opt_f$ is convex, the greedy rule that gives each next
+graph to the family with the largest marginal gain is optimal for every $K$. (iii) The priced
+problem $\min\sum_f[\Opt_f(k_f)+\lambda\tau_fk_f]$ decomposes into $F$ independent one-dimensional
+minimisations. (iv) Without convexity, the greedy rule can be arbitrarily worse.
+\end{theorem}
+\begin{proof}
+(i) is a knapsack-style DP over families and budget. (ii) This is the classical optimality of greedy
+for separable convex resource allocation~\cite{federgruen1986,ibaraki1988}; we give the short argument. By convexity, the gains
+$\delta_f(k)=\Opt_f(k-1)-\Opt_f(k)$ of each family are non-increasing in $k$, so any allocation's total
+saving is the sum of a prefix of each family's gain sequence. Taking the $K$ largest gains across all
+families (the greedy rule) therefore takes prefixes and is optimal: any other allocation can be
+transformed into it by exchanging a smaller chosen gain for a larger unchosen one without loss.
+(iii) is immediate. (iv) Families with frontiers $(10,9,0)$ and $(10,7,6.9)$ and $K=2$: greedy spends
+one graph on each (total $16$), the optimum spends both on the first (total $10$); scaling the gap gives
+any ratio.
+\end{proof}
+The contrast with Remark~\ref{rem:greedy} is worth stating: greedy is \emph{not} optimal for
+choosing graphs within a family, but it \emph{is} optimal for splitting a budget across families,
+once each family's frontier is computed exactly and is convex. Fixed ceilings give exactly that
+(Theorem~\ref{thm:convex}(i)).
+
+\begin{remark}[Greedy within a family]\label{rem:greedy}
+Adding graphs one at a time by largest marginal gain is suboptimal even for increasing $c$.
+For $N=4$, $p\equiv1$, $c=(5,9,11,14)$ and $K=3$, greedy builds $\{1,2,4\}$ (cost $42$, every choice
+strict) while the optimum is $\{1,3,4\}$ ($41$). On random staircase curves with $N=64$, greedy is up to $9.5\%$ worse.
+\end{remark}
+
+The decode fallback of vLLM~0.34 (Section~\ref{sec:families}) is handled by enumerating the decode
+ceiling $C_{\mathrm d}$: for each candidate, decode steps above $C_{\mathrm d}$ are added to the token-keyed
+family as a second cost component, and Theorem~\ref{thm:alloc} is applied. This multiplies the cost by
+the number of candidate ceilings.
+
+\subsection{Memory budgets make CSS NP-hard}
+Graphs do not cost the same memory: larger graphs need larger static buffers, and FULL and PIECEWISE
+graphs differ. With per-graph memory, the problem changes character.
+
+\begin{theorem}[Hardness]\label{thm:np}
+CSS-B is NP-hard in the weak sense, even when $c$ is strictly increasing in $s$ and $m$ is
+non-decreasing in $s$ (the realistic case). It is solvable exactly in pseudo-polynomial time
+$O(N^2M)$ for integral memory sizes, and it admits an FPTAS.
+\end{theorem}
+\begin{proof}
+Reduce from 0/1 knapsack with items $(w_i,v_i)_{i=1}^q$, sorted so that $w_1\le\dots\le w_q$, and capacity
+$W$. Create shapes $x_1<y_1<x_2<\dots<y_q$ with $p(x_i)=1$ and $p(y_i)=P=1+\sum_iv_i$, a strictly increasing
+$c$ with $c(y_i)-c(x_i)=v_i$, $h_n(s)=c(s)$, $e\equiv\infty$, $m(x_i)=m(y_i)=Lw_i+1$ with $L=q+1$
+(non-decreasing because the $w_i$ are sorted), and $M=\sum_i(Lw_i+1)+LW+q$. The set $Y$ of all $y_i$ is
+feasible and costs $\sum_i(1+P)c(y_i)$. A set missing some $y_i$ serves the mass $P$ at $y_i$ at cost at
+least $c(y_i)+1$, so it costs at least $\sum_i(1+P)c(y_i)-\sum_iv_i+P$, which is more. Hence every optimal
+set has the form $Y\cup X$, and it is feasible iff $\sum_{i\in X}(Lw_i+1)\le LW+q$, i.e.\ iff
+$\sum_{i\in X}w_i\le W$ (as $L>q$). Its cost is $\sum_i(1+P)c(y_i)-\sum_{i\in X}v_i$, so minimising it is
+maximising the knapsack value. For the upper bound, index the DP by used memory,
+$g(j,u)=\min_{i<j}\{g(i,u-m(j))+w(i,j)\}$, in $O(N^2M)$ time. Finally, CSS-B is a restricted shortest
+path problem on a DAG with $O(N^2)$ edges, non-negative costs and resource $m$, which has an
+FPTAS~\cite{hassin1992,lorenzraz2001}.
+\end{proof}
+With heterogeneous memory, Lemma~\ref{lem:dom} no longer applies, because a dominated graph can still
+pay for itself if it is cheap to store, so CSS-B is solved on the raw costs. The pseudo-polynomial DP is
+fast at realistic resolution: at a 1\,MiB grain, graph memories are tens to hundreds of units. The
+priced variant is the Lagrangian relaxation of CSS-B and stays polynomial.
+
+\subsection{An ILP view}\label{sec:ilp}
+CSS is a facility-location ILP with variables $y_s$ (graph $s$ captured), $x_{ns}$ (shape $n$ padded to
+$s\ge n$) and $z_n$ (shape $n$ eager):
+\begin{align*}
+\min\ & \textstyle\sum_{n,s}p_nh_n(s)\,x_{ns}+\sum_np_ne(n)\,z_n\\
+\text{s.t.}\ & \textstyle\sum_{s\ge n}x_{ns}+z_n=1,\qquad\sum_sy_s\le K,\\
+& x_{ns}\le y_s,\quad z_n+y_s\le1\quad(s\ge n),\quad x,y,z\in\{0,1\}.
+\end{align*}
+The constraint $z_n+y_s\le1$ encodes that a covered step is never run eagerly. Facility location is
+NP-hard in general; the line structure makes CSS polynomial and the Monge structure makes it
+near-linear. On 240 random instances the DP and the HiGHS~\cite{highs} ILP optimum agreed to $10^{-6}$.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Complexity of capture-set selection ($N$ shapes, $K$ graphs, $F$ families, memory $M$).}
+\label{tab:complexity}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Variant & Exact algorithm & Result \\
+\midrule
+CSS, any $h$ & $O(KN^2)$ DP & Thm.~\ref{thm:dp} \\
+CSS, monotone $h$ & $O(KN\log N)$ D\&C; $O(KN)$ SMAWK & Cor.~\ref{cor:fast} \\
+CSS-$\lambda$, monotone $h$ & $O(N)$ & Cor.~\ref{cor:fast} \\
+Frontier convex? & with fixed ceiling or best fit & Thm.~\ref{thm:convex} \\
+Split grids, $F$ families & $O(K\sum_f N_f+FK^2)$ & Thm.~\ref{thm:alloc} \\
+CSS-B (memory) & weakly NP-hard; $O(N^2M)$; FPTAS & Thm.~\ref{thm:np} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{algorithm}[t]
+\caption{\sysname{} optimiser (split grids, count budget $K$)}\label{alg:gp}
+\begin{algorithmic}[1]
+\Require per family $f$: histogram $p^f$, measured $b^f,d^f,e^f$, ceiling $C_f$ (or free)
+\For{each family $f$}
+  \State $\hat d^f(s)\gets\min_{t\ge s}d^f(t)$; $F^f,B^f\gets$ prefix sums \Comment{Lemma~\ref{lem:dom}}
+  \For{$k=1$ \textbf{to} $K$} \Comment{SMAWK: $O(N_f)$ per layer}
+    \State $f_k(j)\gets\min_{i<j}\{f_{k-1}(i)+(F^f_j-F^f_i)\hat d^f(j)+B^f_j-B^f_i\}$
+  \EndFor
+  \State $\Opt_f(k)\gets\min_{k'\le k}f_{k'}(C_f)+T^f(C_f)$ for $k=0..K$
+\EndFor
+\State split $K$ by Theorem~\ref{thm:alloc} (greedy if all $\Opt_f$ convex)
+\State backtrack each family's $f_{k_f}$; map shapes through $a(\cdot)$; \Return $\{S_f\}$
+\end{algorithmic}
+\end{algorithm}

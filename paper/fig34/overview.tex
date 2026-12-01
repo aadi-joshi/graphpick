@@ -1,0 +1,69 @@
+% GraphPick overview for the IEEE paper (standalone; pdflatex)
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\renewcommand{\familydefault}{\sfdefault}
+\usetikzlibrary{arrows.meta,calc,patterns,positioning,fit}
+\definecolor{gpNavy}{HTML}{1F3A5F}
+\definecolor{gpBlue}{HTML}{257DE0}
+\definecolor{gpBlueL}{HTML}{E3EFFC}
+\definecolor{gpOrange}{HTML}{F47230}
+\definecolor{gpGray}{HTML}{5C6670}
+\definecolor{gpGrayL}{HTML}{EEF0F2}
+\tikzset{
+  lab/.style={font=\scriptsize, inner sep=1pt},
+  box/.style={draw=gpNavy!60, line width=0.5pt, rounded corners=2pt, fill=white, align=left,
+              font=\scriptsize, inner sep=3pt, text width=#1},
+  hbox/.style={box=#1, draw=gpBlue, line width=0.8pt, fill=gpBlueL},
+  flow/.style={-{Stealth[length=4pt]}, line width=0.8pt, draw=gpNavy},
+  pad/.style={-{Stealth[length=3pt]}, line width=0.6pt, draw=gpOrange},
+}
+\begin{document}
+\begin{tikzpicture}
+% ---------------- (a) what is decided ----------------
+\node[anchor=west, font=\footnotesize\bfseries, text=gpNavy] at (0,0.25) {(a) What is decided};
+% decode line
+\node[lab, anchor=east] at (1.55,-0.35) {decode graphs};
+\node[lab, anchor=east, text=gpGray] at (1.55,-0.62) {(requests $n$)};
+\draw[gpNavy, line width=0.7pt] (1.7,-0.45) -- (8.3,-0.45);
+\foreach \x/\l in {1.85/1,2.25/4,3.05/16,4.35/48,6.1/128,8.15/256}{
+  \fill[gpBlue] (\x,-0.45) circle (2.1pt);
+  \node[lab, anchor=south, text=gpBlue] at (\x,-0.40) {\l};}
+\draw[pad] (3.6,-0.55) .. controls (3.9,-0.85) and (4.15,-0.85) .. (4.32,-0.54);
+\node[lab, text=gpOrange, anchor=north] at (3.7,-0.78) {pad $n{=}30\to48$};
+\node[lab, anchor=west, text=gpGray, align=left] at (8.4,-0.45) {larger batches fall\\ back to token-keyed};
+% token line
+\node[lab, anchor=east] at (1.55,-1.35) {token-keyed graphs};
+\node[lab, anchor=east, text=gpGray] at (1.55,-1.62) {(tokens $t$)};
+\draw[gpNavy, line width=0.7pt] (1.7,-1.45) -- (6.6,-1.45);
+\fill[gpGrayL] (6.6,-1.55) rectangle (10.3,-1.35);
+\fill[pattern=north east lines, pattern color=gpGray!45] (6.6,-1.55) rectangle (10.3,-1.35);
+\draw[gpNavy, line width=0.7pt] (6.6,-1.45) -- (10.3,-1.45);
+\foreach \x/\l in {2.0/8,3.2/64,4.4/160,5.5/304,6.6/432}{
+  \fill[gpBlue] (\x,-1.45) circle (2.1pt);
+  \node[lab, anchor=south, text=gpBlue] at (\x,-1.40) {\l};}
+\node[lab, anchor=north, text=gpGray] at (8.45,-1.58) {no graph above the ceiling (graphs stop paying off)};
+\node[lab, anchor=north west, align=left, text width=5.6cm] at (11.6,0.05)
+  {Each family is a line of shapes. A step runs the smallest captured graph that fits, padded up to it.
+   Cost of a set $S$: $\sum_n p_n\,h_n(\sigma_S(n))$ + fallback cost above $\max S$.
+   \textbf{Choose $S_{\mathrm d},S_{\mathrm p}$ with $|S_{\mathrm d}|+|S_{\mathrm p}|\le K$} (or within a memory or start-up budget).};
+% ---------------- (b) pipeline ----------------
+\node[anchor=west, font=\footnotesize\bfseries, text=gpNavy] at (0,-2.25) {(b) \textsf{GraphPick}};
+\node[box=3.55cm, anchor=north west] (M) at (0,-2.5)
+  {\textbf{1. Measure} (once per model, GPU)\\exact-size curve $c(n)$; padded curve $h_n(s_{\max})$; fallback $e(n)$\\
+   $\Rightarrow$ separable padded cost $h_n(s)=b(n)+d(s)$};
+\node[box=3.2cm, right=0.35cm of M.north east, anchor=north west] (P)
+  {\textbf{2. Profile} (short replay)\\histograms of step shapes: $p^{\mathrm d}$ (decode requests), $p^{\mathrm m}$ (tokens)};
+\node[hbox=5.55cm, right=0.35cm of P.north east, anchor=north west] (O)
+  {\textbf{3. Optimise} (exact, $<$1\,s)\\
+   per family: suffix-min $\hat d$ (dominance) $\Rightarrow$ Monge $\Rightarrow$ layered DP
+   $f_k(j)=\min_{i<j}f_{k-1}(i)+w(i,j)$ in $O(KN)$ (SMAWK) $\Rightarrow$ convex frontier $\mathrm{OPT}_f(k)$;
+   split $K$ across families greedily (exact when convex); memory budget: pseudo-poly DP / FPTAS};
+\node[box=4.0cm, right=0.35cm of O.north east, anchor=north west] (C)
+  {\textbf{4. Configure}\\unmodified vLLM:\\\texttt{\tiny decode\_cudagraph\_capture\_request\_sizes}\\\texttt{\tiny prefill\_cudagraph\_capture\_token\_sizes}};
+\draw[flow] (M.east) -- (P.west);
+\draw[flow] (P.east) -- (O.west);
+\draw[flow] (O.east) -- (C.west);
+\end{tikzpicture}
+\end{document}

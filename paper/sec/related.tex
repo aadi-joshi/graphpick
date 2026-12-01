@@ -1,0 +1,56 @@
+\section{Related Work}\label{sec:related}
+
+\paragraph{Choosing shapes in serving engines}
+All engines we know of hard-code their shape sets and revise them by hand. vLLM's list and ceiling
+rule have changed several times: the Blackwell ceiling was raised to 1024~\cite{vllm49390}, a ceiling tied to a small
+\texttt{max\_num\_seqs} was found to cost up to 31\% end to end~\cite{vllm60264}, the grids were split by family and moved
+into per-platform policies~\cite{vllm-034,vllm68552}, and a pending patch trims the speculative-decoding
+grids by a hand-written rule~\cite{vllm70195}. Whether larger shapes help is still an open
+question~\cite{vllm62556}. TensorRT-LLM moved from a doubling list to a $+64$ list after a manual sweep and
+lists automatic tuning from logs as future work~\cite{trtllm-blog}; SGLang lists bucket tuning as future
+work~\cite{sglang-blog,sglang-bcg}. vLLM's self-benchmarking RFC measures latency at the configured shapes
+but leaves the choice to the user~\cite{vllm55259}, and AIConfigurator searches deployment-level
+configurations rather than shape sets~\cite{aiconfigurator}. LENS predicts NPU latency for a \emph{given}
+bucket set and notes that memory bounds the bucket count~\cite{lens2026}. The closest work to ours is
+that of Jang et al.~\cite{jang2026}, who pick a static NPU configuration (batch size, KV slots and a
+bucket set of at most six buckets) by simulating 2{,}077 candidates; it is an exhaustive search over a
+small hand-built space, with no optimality guarantee outside it. SpeechNet routes speech queries to a
+pool of CUDA graphs whose lengths are matched to the traffic distribution by a heuristic, and tunes the
+pool size by sweeping~\cite{speechnet}. \sysname{} replaces such searches with exact algorithms whose
+inputs are measurements that these systems already collect.
+
+\paragraph{Making graphs cheaper or more flexible}
+Foundry~\cite{foundry} and Medusa~\cite{medusa} materialise captured graphs offline so that cold starts
+skip capture; Cairn shares and prewarms other start-up work but leaves capture on the critical
+path~\cite{cairn2026}; ServerlessLLM speeds up checkpoint loading~\cite{serverlessllm}. Grape compresses
+graph metadata~\cite{grape}, PyGraph and PyTorch~2 add compiler support for capture~\cite{pygraph,pytorch2},
+and breakable graphs replace \texttt{torch.compile} piecewise splitting~\cite{sglang-bcg}. PolyGraph
+replaces many shapes with one maximum-size graph whose plan-aware kernels skip inactive
+tiles~\cite{polygraph}; this needs custom kernels, and the paper leaves the trade-off between more buckets
+and inactive guards outside its scope. All of these change the per-graph costs $m$ and $\tau$ or the cost
+curves. None chooses which shapes to keep. They are complementary to \sysname: cheaper graphs move the
+optimum towards larger $K$, and \sysname{} finds it.
+
+\paragraph{Padding and bucketing}
+BucketServe groups requests into sequence-length buckets whose boundaries follow a conditional-mean
+(Lloyd-like) rule~\cite{bucketserve}; TurboTransformers forms padded batches with a DP~\cite{turbotransformers};
+CoRun pads for determinism~\cite{corun}; LAPS groups short prefills to fill captured
+buckets~\cite{laps}. Dynamic-shape compilers choose kernels per shape range~\cite{nimble-shen,dietcode},
+and ``From Roofline to Ruggedness'' pads GEMMs to faster nearby shapes~\cite{ruggedness}. The Frontier
+simulator attributes part of its residual error to sparse capture bins~\cite{frontier}. These works
+optimise kernels, batches or predictions; CSS optimises the set of whole-model executables under the
+engine's dispatch rule and a memory or start-up budget, and Section~\ref{sec:padcost} shows that their
+common assumption, that a padded step costs as much as a full one, does not hold.
+
+\paragraph{Algorithmic foundations}
+Optimal partitioning of a line by DP goes back to Bellman~\cite{bellman1961} and underlies V-optimal
+histograms~\cite{jagadish1998}, optimal scalar quantisation~\cite{wu1991} and one-dimensional
+$k$-median~\cite{hassintamir,gronlund2017}. The quadrangle inequality behind Knuth's optimal binary search
+trees~\cite{knuth1971,yao1980}, SMAWK~\cite{smawk}, concave least-weight subsequences~\cite{galilpark1990}
+and $k$-link paths in Monge DAGs~\cite{aggarwal1994,bein1992,burkard1996} give our speed-ups;
+restricted-shortest-path schemes~\cite{hassin1992,lorenzraz2001} give the FPTAS, and greedy optimality for
+separable convex allocation~\cite{federgruen1986,ibaraki1988} gives the cross-family split. Our
+contribution on this side is the mapping and its corner cases: the objective is a measured,
+non-monotone running time with a fallback tail and several coupled families, not a distance. The dominance
+lemma restores the Monge property, the fallback tail breaks convexity unless the ceiling is fixed, and the
+memory-weighted variant stays knapsack-hard even with monotone costs.

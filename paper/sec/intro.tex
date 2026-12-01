@@ -1,0 +1,90 @@
+\section{Introduction}\label{sec:intro}
+
+\IEEEPARstart{E}{very} production LLM inference engine runs its model as a small library of
+pre-recorded, fixed-shape executables. On NVIDIA GPUs these are \emph{CUDA graphs}~\cite{cudagraphs}.
+A graph is recorded once for a given batch shape and then replayed with a single launch, which removes
+the hundreds of kernel launches and the Python dispatch work that otherwise dominate small-batch
+decoding. Because a graph replays only the shape it was recorded with, an engine records a
+\emph{capture set} $S$ of shapes at start-up. At run time every batch is padded up to the smallest
+captured shape that fits, and batches larger than every captured shape fall back to slower execution
+without graphs~\cite{vllm,sglang,trtllm-blog}. TPU, NPU and Inferentia runtimes do the same with
+compiled shape \emph{buckets}~\cite{vllmtpu,neuron,lens2026}.
+
+Choosing $S$ is a real trade-off. Too few or badly placed shapes waste GPU time on padding or on
+graph-less fallback. Too many shapes take memory from the KV cache and lengthen start-up, because every
+shape must be captured before the server accepts traffic. The stakes are now well documented.
+NVIDIA's TensorRT-LLM team found that the gaps in its default list caused ``up to 50\% padding waste''
+and that a denser list raised throughput by up to $1.5\times$; they rejected an even denser list because
+its extra graphs cost 17\% of KV capacity~\cite{trtllm-blog}. vLLM contributors measured $+97\%$
+throughput from capturing larger shapes for one model, a $-14\%$ regression from the same change for
+another, and a server that no longer started because the extra graphs left too little state cache. They
+asked: ``Should this depend on the model, hardware or workload?''~\cite{vllm62556}. That issue is
+still open. A November 2026 patch that hand-trims vLLM's default graphs reports 41\% less graph memory,
+56\% more KV capacity and half the capture time on 20\,GB GPUs~\cite{vllm70195}. Once weight loading
+and compilation are cached, graph capture is one of the few start-up phases that remains on the critical
+path of a cold start~\cite{cairn2026,breakingice,foundry}, which matters for serverless and autoscaled
+serving. SGLang's developers write that ``tuning the bucket and slot choices is still ahead of
+us''~\cite{sglang-blog}.
+
+Despite this, every engine we examined chooses $S$ by hand. vLLM uses
+$\{1,2,4\}\cup\{8,16,\dots,248\}\cup\{256,272,\dots,512\}$; since version 0.34 it keeps separate lists
+for decode graphs (keyed by request count) and prefill graphs (keyed by token count), which doubles
+the number of hand-set knobs~\cite{vllm-034}. TensorRT-LLM uses a doubling list, now a $+64$ list;
+SGLang uses fixed bucket schedules; TF-Serving, Neuron and TPU runtimes use user-supplied
+buckets. NVIDIA lists ``automatic CUDA graph batch size tuning'' from serving logs as future
+work~\cite{trtllm-blog}. The closest systematic efforts select a bucket set by exhaustive simulation over
+about two thousand NPU configurations~\cite{jang2026}, or match a graph pool to a traffic
+distribution by hand~\cite{speechnet}. None of them is optimal or comes with an algorithm that scales.
+
+\paragraph{This paper}
+We show that this choice can be made exactly and fast, with classical algorithm design. Our system,
+\sysname, measures a few latency curves once per model and GPU, reads the shape histogram of the
+workload from a short profiling run, and emits capture lists that unmodified vLLM accepts
+(Fig.~\ref{fig:overview}). Our contributions are:
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig34/overview.pdf}
+\caption{Overview. (a) For each graph family, \sysname{} chooses which shapes to capture; every step runs
+the smallest captured graph that fits. (b) It measures padded-step costs once per model and GPU, profiles
+the workload's step-shape histograms, solves each family exactly and splits the graph budget across
+families, and configures unmodified vLLM.}
+\label{fig:overview}
+\end{figure*}
+\begin{itemize}
+\item \textbf{Formulation.} We define \emph{capture-set selection} (CSS): given measured graph and
+fallback costs and a histogram of step shapes, choose at most $K$ shapes, or shapes within a memory or
+start-up budget, that minimise expected step time under the engine's own smallest-fit dispatch rule.
+The formulation covers several graph families, both the shared grid of older engines and the split
+grids of vLLM~0.34, including its decode-to-prefill fallback (Section~\ref{sec:problem}).
+\item \textbf{Algorithms and complexity.} CSS is a minimum-weight $K$-link path on a line, solved by
+an $O(KN^2)$ dynamic program. A \emph{dominance lemma} removes the effect of non-monotone measured
+curves, after which the problem is Monge (it satisfies the quadrangle inequality behind Knuth's optimal
+binary search trees), so it is solvable in $O(KN)$ time. We prove that the cost-versus-$K$
+frontier is convex with a fixed ceiling or best-fit dispatch, and we give a counterexample
+for the engines' actual rule with a free ceiling. With convex frontiers, a greedy rule splits a graph
+budget optimally across graph families, although greedy is provably suboptimal within a family. With
+per-graph memory budgets CSS becomes weakly NP-hard, even when costs and memory both grow with the
+shape. It then has a pseudo-polynomial DP and an FPTAS (Section~\ref{sec:theory}).
+\item \textbf{A padded step is not a full step.} Every padding-waste argument we know of charges a
+padded step the cost of the full graph. We show that this is wrong on current engines, and that it is
+why short-context micro-benchmarks overstate the benefit of re-tuning capture sets. Padded decode
+slots skip per-request work, so padding is cheap. Padding a tiny batch into a large decode graph is
+nevertheless expensive at long contexts, because the graph fixes the attention kernel's launch
+configuration for the padded batch. Padded prefill rows are real GEMM work. A separable cost model fitted from two sweeps captures all three effects and predicts
+held-out padded costs within 0.1\,ms on average (Section~\ref{sec:padcost}).
+\item \textbf{Evaluation.} On vLLM~0.34 with NVIDIA L4 and T4 GPUs, Qwen3 models from 0.6B to 8B and
+three production traces, with three repetitions per point, \sysname's sets of 7--24 graphs match the
+GPU time and throughput of the default's 86 to within about 1\% in every configuration, while cutting engine
+initialisation by 36--45\% and graph memory by $1.4$--$7.6\times$. For a KV-bound 8B model the freed memory raises throughput by 7.9\%
+and cuts mean time-to-first-token by 13\%. We also find that on this engine, with asynchronous scheduling and
+compiled graph-less execution, graphs move end-to-end speed by only a few percent, so the default's dense list
+is mostly a memory and start-up cost. An earlier study on vLLM~0.32 with A10G and L4 GPUs and four models
+shows where badly placed sets do hurt (up to $+19.6\%$ GPU time), and it answers vLLM's open question about
+larger capture sizes for the dense models we can run (Section~\ref{sec:eval}).
+\end{itemize}
+
+Beyond LLM serving, CSS is the common core of bucket selection for every static-shape runtime:
+TF-Serving's \texttt{allowed\_batch\_sizes}, Neuron and TPU buckets, ACL graph sets and the encoder
+graph budgets of multimodal models~\cite{vllm-cg-mm}. The algorithms apply unchanged once the costs are
+measured on the target device.

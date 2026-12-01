@@ -1,0 +1,68 @@
+\section{The Capture-Set Selection Problem}\label{sec:problem}
+
+\subsection{Shapes, workload and costs}
+An engine step has a \emph{shape} $n\in[N]=\{1,\dots,N\}$. For a decode-only step, $n$ is the
+number of requests; for any other step, it is the number of scheduled tokens. A workload is
+summarised by a histogram $p=(p_1,\dots,p_N)$, where $p_n\ge 0$ is the number of steps of shape $n$
+per unit of serving time. Capturing a graph of shape $s$ lets every step of shape $n\le s$ replay
+that graph after padding $n$ up to $s$. We write $h_n(s)$ for the GPU time of such a padded step.
+A step that no captured graph covers runs eagerly, at cost $e(n)$.
+
+The simplest model charges a padded step the cost of the full graph, $h_n(s)=c(s)$. This is the
+model implicit in every padding-waste argument we know of~\cite{trtllm-blog,frontier}, and it is
+what our first version of this work used. Section~\ref{sec:padcost} shows that it is wrong in both
+directions on current engines. Padded decode slots skip per-request work, so a padded decode step is
+\emph{cheaper} than a full one. Padded prefill rows do real GEMM work, so a padded prefill step can be
+\emph{more} expensive than a full one. We therefore keep $h$ general and use the measured
+\emph{separable} model
+\begin{equation}\label{eq:sep}
+h_n(s)=b(n)+d(s),
+\end{equation}
+which Section~\ref{sec:padcost} validates. Here $b(n)$ collects the work that depends only on the
+real step (for instance attention over real contexts) and $d(s)$ the work that depends only on the
+graph. The full-graph model is the special case $b\equiv 0$, $d=c$.
+
+\paragraph{Dispatch}
+Engines use \emph{smallest-fit} dispatch. A step of shape $n$ replays the smallest captured graph
+that fits,
+$\sigma_S(n)=\min\{s\in S: s\ge n\}$, and runs eagerly if $n>\max S$. This is exactly the
+dispatch table of vLLM~\cite{vllm-cg-design}, the padding rule of TensorRT-LLM~\cite{trtllm-blog} and
+SGLang~\cite{sglang-blog}, and the bucket rule of TPU and NPU runtimes~\cite{lens2026,jang2026}.
+
+\begin{definition}[Capture-set selection, CSS]\label{def:css}
+Given $p,h,e$ on $[N]$ and a budget $K$, find $S\subseteq[N]$ with $|S|\le K$ that minimises
+\begin{equation}\label{eq:cost}
+C(S)=\sum_{n\le\max S} p_n\, h_n\big(\sigma_S(n)\big)\;+\;\sum_{n>\max S} p_n\, e(n).
+\end{equation}
+\end{definition}
+
+Three variants answer the questions practitioners ask. \emph{CSS-B} (budgeted): each graph has a memory
+footprint $m(s)\ge 0$ and the constraint is $\sum_{s\in S}m(s)\le M$, because graph memory is taken from
+the KV cache. \emph{CSS-$\lambda$} (priced): minimise $C(S)+\lambda\sum_{s\in S}\tau(s)$, where $\tau(s)$ is
+the start-up time of capturing $s$. If an instance serves for $H$ time units, $\lambda=1/H$ amortises
+start-up over the instance lifetime, so short-lived (serverless, autoscaled) instances want few graphs
+and long-lived ones want many. \emph{CSS-C} (fixed ceiling): the largest captured shape is prescribed,
+$\max S=C$, which is how engines expose the ceiling (\texttt{max\_cudagraph\_capture\_size}).
+
+\subsection{Graph families and split grids}\label{sec:families}
+A real engine captures several \emph{families} of graphs. In vLLM, uniform decode steps replay
+FULL graphs, which include attention and are keyed by the number of requests. All other steps replay
+PIECEWISE graphs, which exclude attention and are keyed by the number of tokens. Speculative decoding adds
+draft-model graphs, and multimodal models add encoder graphs~\cite{vllm-cg-mm}. Each family $f$ has
+its own shape range $[N_f]$, histogram $p^f$ and costs $h^f,e^f$.
+
+Up to vLLM~0.33, one \emph{shared} list served every family, so a single set $S$ is chosen and the
+objective is $\sum_f C_f(S)$. vLLM~0.34 \emph{splits} the grids: each family has its own list
+$S_f$~\cite{vllm-034}, and the families are coupled only through a common budget, for example
+$\sum_f|S_f|\le K$ or $\sum_f\sum_{s\in S_f}\tau_f(s)\le B$. One subtlety couples the two main
+families. A decode step with more requests than the largest decode graph is not run eagerly; it
+falls back to the smallest token-keyed graph that fits~\cite{vllm-cg-design}. If the decode ceiling
+$C_{\mathrm d}=\max S_{\mathrm d}$ is fixed, those steps simply become extra items of the token-keyed
+family, and the families decouple. We fix $C_{\mathrm d}$ to cover the observed decode batches, as
+vLLM's own default does, and Section~\ref{sec:theory} shows how to optimise it exactly if needed.
+
+\paragraph{Assumption}
+We assume that a covering graph is never slower than eager execution of the same step:
+$e(n)\ge b(n)+\min_{t\ge n}d(t)$ (A1). This held at every shape in all our measurements, because graphs
+remove launch overhead. A1 is needed only to state Lemma~\ref{lem:dom} cleanly; our algorithms do not
+rely on it.

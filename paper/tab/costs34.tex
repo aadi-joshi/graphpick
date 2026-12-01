@@ -1,0 +1,12 @@
+\begin{tabular}{@{}llrrrrrrr@{}}
+\toprule
+ & & \multicolumn{3}{c}{decode, 1 request, 1K context} & \multicolumn{2}{c}{token-keyed speed-up} & \multicolumn{2}{c}{per graph (d/p)}\\
+\cmidrule(lr){3-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+GPU & Model & graph & no graph & pad$\to$256 & 64 tok. & 512 tok. & ms & MiB\\
+\midrule
+L4 & Qwen3-0.6B & 5.2 & 11.4 & +3.6 & 1.87$\times$ & 1.03$\times$ & 45/62 & 4.7/5.9\\
+L4 & Qwen3-4B & 30.7 & -- & +20.6 & 1.01$\times$ & 0.99$\times$ & 71/144 & 4.8/9.0\\
+L4 & Qwen3-8B & 55.7 & 56.5 & +55.3 & 1.01$\times$ & 0.99$\times$ & 98/216 & 4.8/9.1\\
+T4 & Qwen3-0.6B & 7.6 & 19.7 & +13.8 & 1.65$\times$ & 1.00$\times$ & 80/103 & 4.4/6.0\\
+\bottomrule
+\end{tabular}

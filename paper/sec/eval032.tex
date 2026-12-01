@@ -1,0 +1,83 @@
+\subsection{A second engine version and two more GPUs}\label{sec:eval-032}
+Before vLLM split its grids we ran a first study on vLLM~0.32 (one shared list for both families,
+51 sizes by default), with NVIDIA A10G and L4 GPUs and four models: Qwen2.5-0.5B, 1.5B and 7B~\cite{qwen25}
+and the mixture-of-experts OLMoE-1B-7B~\cite{olmoe}. Its sets were chosen with the full-graph cost model,
+which we now know to be wrong (\S\ref{sec:padcost}); its \emph{measured} outcomes are still informative,
+and they agree with the main study.
+
+\paragraph{Curves}
+Fig.~\ref{fig:curves032} shows FULL-graph and graph-less decode latency for the eight (model, GPU) pairs
+at short context. Graph benefit ranges from $4.5\times$ (0.5B on A10G, batch~1) to nothing (7B on both
+GPUs; on the L4 the 7B graph is even 3\% slower at batch~512). Every curve is a staircase with jumps of
+10--47\% at tile and wave boundaries, and up to 10 of the 51 default sizes are more than 2\% slower than
+a larger default size, i.e.\ dominated in the sense of Lemma~\ref{lem:dom} (Table~\ref{tab:curves032}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig/curves.pdf}
+\caption{vLLM~0.32: GPU time per decode step with a FULL graph captured at exactly that size (blue) and
+without graphs (orange; the model is still \texttt{torch.compile}d), short context, median of five steps.}
+\label{fig:curves032}
+\end{figure}
+
+\begin{table}[t]
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{vLLM~0.32 curve characteristics (Q = Qwen2.5, OLMoE = OLMoE-1B-7B). $\times$@$n$ = speed-up of
+the graph over graph-less execution at batch $n$; dom.\ = default sizes $>$2\% slower than a larger default
+size; jumps = largest relative steps of $c$.}
+\label{tab:curves032}
+\input{tab/curves032}
+\end{table}
+
+\paragraph{End to end}
+Table~\ref{tab:e2e032} summarises the eight end-to-end configurations (held-out trace segments, one run
+per set plus a repeated default to measure noise). The pattern is the main study's: 8--16 \sysname{}
+graphs land within $-1.3\%$ to $+1.2\%$ of the 51-graph default's graph-step GPU time, with 20--67\% of its
+capture time and 29--58\% of its graph memory, while eight uniformly spaced graphs cost up to $+19.6\%$
+and powers of two up to $+2.4\%$. Start-up cost is linear in the number of sizes: capture takes
+$0.56$\,s $+\,37$\,ms per size for the 0.5B model and $0.97$\,s $+\,135$\,ms per size for the 7B model,
+each size adds about 4\,MiB of graph pool, and capturing all 512 sizes costs the 7B model 61\% of its KV
+capacity on an L4 (Table~\ref{tab:capcost032}).
+
+\begin{table}[t]
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{vLLM~0.32 end to end: change in graph-step GPU time vs.\ the 51-graph default (\%), and capture
+time of the default vs.\ the 8--16-graph sets. ``noise'' is a repeated default run.}
+\label{tab:e2e032}
+\input{tab/e2e032}
+\end{table}
+
+\begin{table}[t]
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{vLLM~0.32 start-up cost of $K$ evenly spread sizes (capture time and graph pool from vLLM's log;
+KV capacity relative to running without graphs).}
+\label{tab:capcost032}
+\input{tab/capcost032}
+\end{table}
+
+\paragraph{When do larger capture sizes help?}
+vLLM contributors observed that adding large sizes (up to 2K or 4K tokens) helps some MoE models but slows
+dense models down, and asked when to do it~\cite{vllm62556}. CSS answers this through the fallback tail:
+the DP decides where the graph region should end. For dense models, the graph-less/graph ratio of
+token-keyed steps falls to $1.00\pm0.07$ above about 520 tokens on both GPUs (Fig.~\ref{fig:ceiling}),
+and the main study's L4 curves show the same above 768 tokens on vLLM~0.34 (\S\ref{sec:eval-curves}).
+Extending the ceiling therefore cannot gain much, but coarse large sizes can cost a lot: steps of 513--1023
+tokens that ran without graphs are now padded to 1024. On L4/Qwen2.5-0.5B/Azure-conv, where 72\% of
+token-keyed steps exceed 512 tokens, appending $\{1024,1536,2048\}$ to the default list, as in the community
+experiments, raised GPU time on those steps by 9.0\% (predicted $+12\%$), mean TPOT by 7.8\% and mean TTFT
+by 10\%. The DP-chosen extension (21 extra sizes between 544 and 1792) was neutral, $+0.6\%$ on large steps,
+consistent with its predicted gain of under 1\%. For these models CSS answers ``should we raise the
+ceiling?'' with \emph{no}; it answers \emph{yes} exactly when the measured fallback/graph ratio stays above~1
+beyond the current ceiling, which is plausibly the case for the large MoE models with many small kernels for
+which~\cite{vllm62556} reports gains.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig/ceiling.pdf}
+\caption{vLLM~0.32: graph benefit (graph-less/PIECEWISE-graph time) for token-keyed steps up to 2{,}048
+tokens. Beyond the default ceiling of 512, graphs no longer save time for these dense models.}
+\label{fig:ceiling}
+\end{figure}

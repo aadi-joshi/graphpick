@@ -1,0 +1,15 @@
+LLM inference engines replay fixed-shape CUDA graphs and pad every batch up to the nearest captured shape. Which shapes to capture trades padding and fallback cost against start-up time
+and KV-cache memory, and every engine still chooses them by hand. We formulate \emph{capture-set selection}
+and solve it exactly: it is a minimum-weight $K$-link path on a line, and a dominance lemma makes measured,
+non-monotone costs Monge, giving $O(KN)$ algorithms. We prove that the cost-versus-$K$ frontier is
+convex with a fixed ceiling or best-fit dispatch, that a greedy rule then splits a graph budget optimally
+across graph families (though not within one), and that the memory-budgeted problem is weakly NP-hard even
+with monotone costs yet admits a pseudo-polynomial algorithm and an FPTAS. The common assumption that a
+padded step costs as much as a full one is wrong by up to $21\times$; a separable model calibrated by two
+sweeps predicts end-to-end differences between capture sets with a median error of 0.3 percentage points,
+against 8.5. On vLLM~0.34 with two GPUs, three Qwen3 models (0.6B--8B) and three production traces,
+\sysname's 7--24 optimised graphs match the GPU time and throughput of the default's 86 to within
+about 1\% while cutting engine initialisation by 36--45\%, and for a KV-bound 8B model the freed memory
+raises throughput by 7.9\% and cuts mean time-to-first-token by 13\%. Graphs now move end-to-end speed only a
+few percent, making capture-set selection chiefly a memory and start-up decision, although batching
+feedback near saturation can amplify small step-time changes.

@@ -1,0 +1,48 @@
+\section{Background and Motivation}\label{sec:background}
+
+\paragraph{Why graphs}
+A decoder forward pass launches several kernels per layer: normalisation, the QKV projection, rotary
+embedding, attention, the output projection, the MLP and residual additions. At small batch sizes many
+of these kernels run for only a few microseconds, so the step is bound by the CPU's launch rate and the
+Python dispatch path rather than by the GPU. A CUDA graph records the whole launch sequence, including
+fixed device pointers and grid sizes, and replays it with one launch~\cite{cudagraphs}. Measured
+step by step, with the CPU waiting for each step, this makes a one-request decode step of a 0.6B model
+2.2$\times$ faster on an L4 and 2.6$\times$ faster on a T4, but changes an 8B model's step by only 1--8\%, because its kernels run long enough to hide launch latency (Section~\ref{sec:eval-curves}).
+End to end the picture is different again: a modern engine overlaps launch work with GPU execution, and
+Section~\ref{sec:eval-e2e} shows that this hides most of the benefit. The price is that a graph
+is specialised to one shape: its grid dimensions, tile choices, buffer sizes and attention schedule are
+frozen at capture time.
+
+\paragraph{How engines use graphs}
+vLLM~V1 captures two families. Uniform decode steps (one query token per request) replay FULL graphs
+that include attention, keyed by the number of requests. All other steps replay PIECEWISE graphs that
+wrap everything except attention, keyed by the number of tokens; attention runs between the graph
+pieces on the real tokens only~\cite{vllm-cg-design}. A step is padded to the smallest captured shape of
+its family. A decode step larger than every decode graph falls back to a token-keyed graph, and a step
+larger than every token-keyed graph runs without graphs. Before version 0.34 a single list served both
+families; vLLM~0.34 splits it into \texttt{decode\_cudagraph\_capture\_request\_sizes} and
+\texttt{prefill\_cudagraph\_capture\_token\_sizes}, defaulting both to the shared list on GPUs other than
+Blackwell~\cite{vllm-034,vllm68552}. With \texttt{max\_num\_seqs}$=256$, that is 35 decode and 51 prefill
+graphs. TensorRT-LLM, SGLang and vllm-ascend follow the same pattern with different
+lists~\cite{trtllm-blog,sglang-blog,vllmascend}, and speculative decoding and multimodal encoders add
+further families~\cite{vllm-cg-mm,polygraph}.
+
+\paragraph{Costs of a shape}
+Each captured shape costs start-up time, device memory and, on NPUs, scarce stream
+resources~\cite{vllmascend}. Start-up time is spent on capture and, for engines that compile per shape, on
+compilation; TensorRT-LLM even captures twice, once as a dry run to size the KV
+cache~\cite{trtllm-blog}. Memory for the graphs' private pool and static buffers is taken from the
+KV-cache budget: vLLM~0.34 commits the KV cache only after capture, so every byte of graph memory is a
+byte of KV cache lost. Each \emph{missing} shape costs
+padding, and each shape above the largest captured one costs the slower fallback path.
+
+\paragraph{Why the right set is not obvious}
+Fig.~\ref{fig:curves34} shows measured step time against the captured size. Four features make
+hand-tuning unreliable. (1) The curves are \emph{staircases}: flat within GEMM tiles and jumping at
+tile and wave boundaries, so a shape just above a step is expensive and buys little. (2) They are
+\emph{non-monotone}: cuBLAS and Triton pick different kernels for different shapes, so a larger graph
+can be faster. (3) The graph advantage shrinks as the GPU rather than the launch path becomes the
+bottleneck, and past that point extra shapes only add padding and memory; this is the mechanism behind
+the regressions reported in~\cite{vllm62556}. (4) A padded step does not cost what the full graph
+costs (Section~\ref{sec:padcost}). None of these can be read off a model card, and all are cheap to
+measure.

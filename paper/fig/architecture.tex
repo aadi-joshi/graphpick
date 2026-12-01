@@ -1,0 +1,193 @@
+% GraphPick: overview / flow figure (compile with pdflatex; standalone)
+\documentclass[tikz,border=3pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\renewcommand{\familydefault}{\sfdefault}
+\usetikzlibrary{arrows.meta,calc,patterns,positioning,fit}
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+
+\definecolor{gpNavy}{HTML}{1F3A5F}
+\definecolor{gpTeal}{HTML}{12877F}
+\definecolor{gpTealL}{HTML}{D7EFEC}
+\definecolor{gpTealLL}{HTML}{EDF7F6}
+\definecolor{gpAmber}{HTML}{B7791F}
+\definecolor{gpAmberL}{HTML}{FBF0DC}
+\definecolor{gpGray}{HTML}{5C6670}
+\definecolor{gpGrayL}{HTML}{EEF0F2}
+\definecolor{gpRed}{HTML}{C0392B}
+
+\tikzset{
+  card/.style={draw=gpNavy!60, line width=0.6pt, rounded corners=2pt, fill=white,
+               align=left, font=\scriptsize, inner sep=4pt, anchor=north west},
+  stp/.style={align=left, font=\scriptsize, inner sep=2pt, text width=4.6cm, anchor=north west},
+  tag/.style={draw=gpAmber, fill=gpAmberL, rounded corners=1.5pt, font=\tiny,
+              align=center, text width=1.45cm, inner sep=2pt},
+  num/.style={circle, fill=gpTeal, text=white, font=\tiny\bfseries, inner sep=0pt, minimum size=10pt},
+  colhead/.style={anchor=south west, font=\footnotesize\bfseries, text=gpNavy, inner sep=0pt},
+  flow/.style={-{Stealth[length=5pt]}, line width=0.9pt, draw=gpNavy},
+}
+
+\begin{document}
+\begin{tikzpicture}
+
+% =====================================================================
+% (a) what is decided
+% =====================================================================
+\node[anchor=west, font=\small\bfseries, text=gpNavy, inner sep=0pt] at (0,0.35) {(a) What GraphPick decides};
+\node[anchor=west, font=\scriptsize, text=gpGray, inner sep=0pt] at (0,-0.05)
+  {Choose $K$ batch sizes to pre-record as CUDA graphs. They cut the line of possible batch sizes $1\dots512$ into $K$ groups;
+   every batch is padded up to the top size of its group.};
+
+\fill[gpTealL]  (0.6,-1.55) rectangle (3.6,-1.0);
+\fill[gpTealLL] (3.6,-1.55) rectangle (7.6,-1.0);
+\fill[gpTealL]  (7.6,-1.55) rectangle (10.6,-1.0);
+\fill[gpTealLL] (10.6,-1.55) rectangle (13.6,-1.0);
+\fill[gpGrayL]  (13.6,-1.55) rectangle (17.0,-1.0);
+\fill[pattern=north east lines, pattern color=gpGray!35] (13.6,-1.55) rectangle (17.0,-1.0);
+\foreach \x in {3.6,7.6,10.6,13.6} \draw[gpTeal, line width=0.8pt] (\x,-1.55) -- (\x,-1.0);
+\draw[gpNavy!60, line width=0.4pt] (0.6,-1.0) rectangle (17.0,-1.55);
+
+\node[font=\scriptsize] at (2.1,-1.275)  {sizes 1--16 $\rightarrow$ graph 16};
+\node[font=\scriptsize] at (5.6,-1.275)  {sizes 17--64 $\rightarrow$ graph 64};
+\node[font=\scriptsize] at (9.1,-1.275)  {65--128 $\rightarrow$ graph 128};
+\node[font=\scriptsize] at (12.1,-1.275) {129--256 $\rightarrow$ graph 256};
+\node[font=\scriptsize, fill=gpGrayL, inner sep=1.5pt] at (15.3,-1.275) {257--512: no graph (eager)};
+
+\foreach \x/\l in {3.6/{$s_1{=}16$},7.6/{$s_2{=}64$},10.6/{$s_3{=}128$},13.6/{$s_4{=}256$}}{
+  \node[font=\scriptsize\bfseries, text=gpTeal, anchor=south] at (\x,-0.98) {\l};
+}
+\draw[gpNavy, line width=0.9pt] (0.6,-1.55) -- (17.0,-1.55);
+\foreach \x in {3.6,7.6,10.6,13.6} \fill[gpTeal] (\x,-1.55) circle (2.6pt);
+\node[font=\scriptsize, anchor=east] at (0.55,-1.55) {1};
+\node[font=\scriptsize, anchor=west] at (17.05,-1.55) {512};
+\node[font=\scriptsize, text=gpGray, anchor=north east, inner sep=1pt] at (17.0,-1.6) {batch size $n$ (tokens per step) $\rightarrow$};
+
+% example batch of 37
+\fill[gpRed] (5.1,-1.6) -- ++(-0.09,-0.16) -- ++(0.18,0) -- cycle;
+\draw[-{Stealth[length=4pt]}, gpRed, line width=0.8pt]
+   (5.1,-1.8) .. controls (5.7,-2.3) and (7.1,-2.3) .. (7.55,-1.66);
+\node[font=\scriptsize, text=gpRed, anchor=north west, align=left, inner sep=0pt] at (0.6,-2.0)
+   {Example: a batch of 37 runs graph 64\\$\Rightarrow$ 27 padded slots};
+
+% total cost
+\node[font=\scriptsize, anchor=north west, align=left, draw=gpNavy!40, rounded corners=2pt, fill=white, inner sep=3pt]
+  at (7.4,-2.0)
+  {$\text{Total time}=\sum_{\text{steps}} h_n(\text{top size of its group}) \;+\; \text{fallback time above } s_K$\\
+   $h_n(s)=b(n)+d(s)$: measured cost of padding $n$ up to $s$ (a padded step is \emph{not} a full step).\\
+   Choosing the cut points to minimise this is the DP below.};
+
+% =====================================================================
+% (b) pipeline
+% =====================================================================
+\node[anchor=west, font=\small\bfseries, text=gpNavy, inner sep=0pt] at (0,-3.25) {(b) GraphPick pipeline};
+
+\node[colhead] at (0,-3.85)   {1. Measure (per model, GPU)};
+\node[colhead] at (5.0,-3.85) {2. Optimise with dynamic programming};
+\node[colhead] at (12.75,-3.85) {3. Deploy and check};
+
+% ---- column 1: inputs ------------------------------------------------
+\node[card, text width=4.15cm] (A) at (0,-4.0)
+  {\textbf{\footnotesize Latency curves}\\
+   GPU time of a step with its own graph $c(s)$, padded to the largest graph, and with no graph $e(n)$; together they give \mbox{$h_n(s)=b(n)+d(s)$}\\[2pt]
+   \tikz[baseline]{%
+     \draw[gpGray, line width=0.4pt] (0,0) -- (3.9,0); \draw[gpGray, line width=0.4pt] (0,0) -- (0,0.62);
+     \draw[gpGray, dashed, line width=0.6pt] (0,0.5) -- (3.85,0.5);
+     \node[font=\tiny, text=gpGray, anchor=south east, inner sep=1pt] at (3.85,0.5) {no graph $e(n)$};
+     \draw[gpTeal, line width=0.9pt] (0,0.08) -- (0.9,0.08) -- (0.9,0.2) -- (1.55,0.2) -- (1.55,0.14)
+       -- (2.25,0.14) -- (2.25,0.27) -- (3.0,0.27) -- (3.0,0.37) -- (3.85,0.37);
+     \node[font=\tiny, text=gpTeal, anchor=north west, inner sep=1pt] at (0,0) {graph $c(s)$: a staircase that can dip};}};
+
+\node[card, text width=4.15cm, below=0.3cm of A.south west, anchor=north west] (B)
+  {\textbf{\footnotesize Traffic histogram $p(n)$}\\
+   How many steps had $n$ requests (decode) or $n$ tokens (other steps), from a short replay of real traffic (Azure, BurstGPT)\\[2pt]
+   \tikz[baseline]{%
+     \foreach \x/\h in {0.05/0.2,0.25/0.36,0.45/0.48,0.65/0.4,0.85/0.31,1.05/0.27,1.25/0.19,1.45/0.23,1.65/0.15,1.85/0.11,2.05/0.14,2.25/0.09,2.45/0.07,2.65/0.1,2.85/0.05,3.05/0.06,3.25/0.04,3.45/0.03}
+       \fill[gpNavy!55] (\x,0) rectangle ++(0.14,\h);
+     \draw[gpGray, line width=0.4pt] (0,0) -- (3.9,0);}};
+
+\node[card, text width=4.15cm, below=0.3cm of B.south west, anchor=north west] (C)
+  {\textbf{\footnotesize Budget}\\At most $K$ graphs in total (or a memory or start-up budget)};
+
+% ---- column 2: optimiser --------------------------------------------
+\node[stp] (S1) at (5.55,-4.15)
+  {\textbf{Clean the curve}\\
+   $\hat d(s)=\min_{t\ge s} d(t)$\\
+   A graph slower than a larger one is never useful (dominance lemma).};
+\node[stp, below=0.25cm of S1.south west, anchor=north west] (S2)
+  {\textbf{Cost of one group in $O(1)$}\\
+   $w(i,j)=(B_j-B_i)+(F_j-F_i)\cdot\hat d(j)$\\
+   $F_j$, $B_j$ = prefix sums of $p_n$ and $p_n b(n)$ over $n\le j$.};
+\node[stp, below=0.25cm of S2.south west, anchor=north west] (S3)
+  {\textbf{Fill the DP table}\\
+   $f_k(j)=\min_{i<j}\,\big[f_{k-1}(i)+w(i,j)\big]$\\
+   Best cost for sizes $1\dots j$ with $k$ graphs. Same table-filling idea as OBST and matrix chain.};
+\node[stp, below=0.25cm of S3.south west, anchor=north west] (S4)
+  {\textbf{Speed up the table}\\
+   The best split $i$ only moves right as $j$ grows:\\
+   $O(KN^2)\rightarrow O(KN\log N)\rightarrow O(KN)$};
+\node[stp, text width=6.2cm, below=0.32cm of S4.south west, anchor=north west, font=\scriptsize\bfseries, text=gpTeal] (OUT)
+  {Backtrack $\Rightarrow$ capture set $S=\{s_1<\dots<s_K\}$ per family};
+
+\foreach \s/\n in {S1/1,S2/2,S3/3,S4/4}
+  \node[num, anchor=north east] at ($(\s.north west)+(-0.05,-0.02)$) {\n};
+
+\node[tag, anchor=north west] at ($(S1.north east)+(0.1,0)$) {Unit I\\proof of correctness};
+\node[tag, anchor=north west] at ($(S2.north east)+(0.1,0)$) {Unit I\\complexity};
+\node[tag, anchor=north west] at ($(S3.north east)+(0.1,0)$) {Unit III\\dynamic programming};
+\node[tag, anchor=north west] at ($(S4.north east)+(0.1,0)$) {Unit II D\&C,\\Unit III Knuth speed-up};
+
+\draw[gpTeal!60, line width=0.4pt] ($(OUT.north west)+(0,0.14)$) -- ($(OUT.north west)+(6.3,0.14)$);
+\coordinate (optR) at ($(S1.north east)+(1.65,0)$);
+\coordinate (optL) at ($(S1.north west)+(-0.4,0)$);
+\node[draw=gpTeal, line width=1pt, rounded corners=2pt, inner sep=4pt,
+      fit=(S1) (S2) (S3) (S4) (OUT) (optR) (optL)] (OPT) {};
+
+% variants and checks
+\node[stp, below=0.75cm of OUT.south west, anchor=north west] (V0)
+  {\textbf{Two graph families} (decode, prefill): split $K$ greedily by marginal gain. Optimal when each $\mathrm{OPT}(k)$ is convex (exchange argument).};
+\node[stp, below=0.15cm of V0.south west, anchor=north west] (V2)
+  {\textbf{Greedy within a family} is not optimal: up to 9.5\% worse.};
+\node[stp, below=0.15cm of V2.south west, anchor=north west] (V1)
+  {\textbf{Memory limit instead of $K$:} NP-hard (reduction from 0/1 knapsack); pseudo-polynomial DP and FPTAS.};
+\node[stp, below=0.15cm of V1.south west, anchor=north west] (V3)
+  {\textbf{ILP model} solved exactly gives the same answer as the DP on 240/240 tests.};
+\node[tag, anchor=north west] at ($(V0.north east)+(0.1,0)$) {Unit IV\\greedy, exchange};
+\node[tag, anchor=north west] at ($(V2.north east)+(0.1,0)$) {Unit IV\\greedy};
+\node[tag, anchor=north west] at ($(V1.north east)+(0.1,0)$) {Unit VI\\NP-hardness};
+\node[tag, anchor=north west] at ($(V3.north east)+(0.1,0)$) {Unit VI\\ILP modelling};
+\coordinate (varR) at ($(V0.north east)+(1.65,0)$);
+\coordinate (varL) at ($(V0.north west)+(-0.4,0)$);
+\node[draw=gpGray, dashed, rounded corners=2pt, inner sep=4pt,
+      fit=(V0) (V1) (V2) (V3) (varR) (varL)] (VAR) {};
+\node[anchor=south west, font=\tiny\bfseries, text=gpGray, inner sep=1pt] at (VAR.north west) {variants and checks};
+
+% ---- column 3: deploy and evaluate -----------------------------------
+\node[card, text width=4.3cm] (D) at (12.75,-4.0)
+  {\textbf{\footnotesize Configure vLLM 0.34 (two lists)}\\
+   \texttt{\tiny decode\_cudagraph\_capture\_request\_sizes}\\
+   \texttt{\tiny prefill\_cudagraph\_capture\_token\_sizes}\\
+   Example ($K{=}12$, 0.6B model, L4, BurstGPT):\\
+   decode \{4, 6, 14, 27, 38, 59, 177, 192, 256\}\\
+   prefill \{72, 184, 288\}};
+\node[card, text width=4.3cm, below=0.45cm of D.south west, anchor=north west] (E)
+  {\textbf{\footnotesize Replay held-out real traffic}\\L4 and T4 GPUs, Qwen3 0.6B/4B/8B, 3 traces, 3 repetitions};
+\node[card, text width=4.3cm, below=0.45cm of E.south west, anchor=north west, draw=gpTeal, line width=1pt, fill=gpTealLL] (F)
+  {\textbf{\footnotesize Results vs vLLM's 86 graphs}\\[1pt]
+   $\bullet$ 7--24 graphs give the same speed ($\pm$1\%)\\
+   $\bullet$ 36--45\% faster engine start-up\\
+   $\bullet$ 8B model: freed memory gives {\color{gpTeal}\textbf{+7.9\%}} throughput, $-13\%$ time to first token\\
+   $\bullet$ cost model error 0.3 points (old model: 8.5)\\
+   $\bullet$ naive spacing (vLLM 0.32): up to {\color{gpRed}\textbf{+19.6\%}} GPU time};
+
+% ---- arrows ----------------------------------------------------------
+\draw[flow] (A.east) -- (A.east -| OPT.west);
+\draw[flow] (B.east) -- (B.east -| OPT.west);
+\draw[flow] (C.east) -- (C.east -| OPT.west);
+\draw[flow] (OPT.east |- D.west) -- (D.west);
+\draw[flow] (D.south) -- (E.north);
+\draw[flow] (E.south) -- (F.north);
+
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,100 @@
+% GraphPick: simple algorithm flowchart (compile with pdflatex; standalone)
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\renewcommand{\familydefault}{\sfdefault}
+\usetikzlibrary{arrows.meta,shapes.geometric,shapes.misc,positioning,calc}
+
+\definecolor{gpNavy}{HTML}{1F3A5F}
+\definecolor{gpTeal}{HTML}{12877F}
+\definecolor{gpTealLL}{HTML}{EDF7F6}
+\definecolor{gpAmber}{HTML}{B7791F}
+\definecolor{gpAmberL}{HTML}{FBF0DC}
+\definecolor{gpGray}{HTML}{5C6670}
+\definecolor{gpGrayL}{HTML}{F3F4F6}
+
+\tikzset{
+  base/.style={draw=gpNavy, line width=0.8pt, font=\small, align=center, text width=6.2cm, inner sep=5pt},
+  term/.style={base, rounded rectangle, fill=gpNavy, text=white, text width=2.6cm, font=\small\bfseries},
+  io/.style={base, trapezium, trapezium left angle=72, trapezium right angle=108, trapezium stretches body,
+             fill=gpGrayL, text width=5.6cm},
+  proc/.style={base, rectangle, rounded corners=2pt, fill=white},
+  key/.style={base, rectangle, rounded corners=2pt, fill=gpTealLL, draw=gpTeal, line width=1pt},
+  dec/.style={base, diamond, aspect=2.4, fill=gpAmberL, draw=gpAmber, text width=2.0cm, inner sep=1pt},
+  unit/.style={font=\scriptsize, text=gpGray, align=left, anchor=west},
+  flow/.style={-{Stealth[length=6pt]}, line width=0.9pt, draw=gpNavy},
+}
+
+\begin{document}
+\thinmuskip=3mu\medmuskip=4mu\thickmuskip=5mu
+\begin{tikzpicture}[node distance=0.55cm]
+
+\node[term] (start) {Start};
+
+\node[io, below=of start] (in)
+  {\textbf{Input}\\[1pt]
+   latency curve $c(s)$, $s=1\dots N$\\
+   traffic histogram $p(n)$\\
+   budget $K$ (number of graphs)};
+
+\node[proc, below=of in] (clean)
+  {\textbf{Clean the curve}\\[1pt]
+   $\hat c(s)=\min_{t\ge s} c(t)$\\
+   (a size slower than a larger one is useless)};
+
+\node[proc, below=of clean] (prefix)
+  {\textbf{Prefix sums}\\[1pt]
+   $F_j=p(1)+\dots+p(j)$, so each group cost is $O(1)$:\\
+   $w(i,j)=(F_j-F_i)\cdot\hat c(j)$};
+
+\node[proc, below=of prefix] (init)
+  {\textbf{Initialise}\quad $f_0(0)=0$,\ \ $k=1$};
+
+\node[dec, below=0.7cm of init] (loop) {$k\le K$\,?};
+
+\node[key, below=0.8cm of loop] (fill)
+  {\textbf{Fill row $k$ of the DP table}\\[1pt]
+   for $j=1\dots N$:\\
+   $f_k(j)=\min_{i<j}\big[f_{k-1}(i)+w(i,j)\big]$\\
+   store the best $i$ as $\mathit{arg}_k(j)$};
+
+\node[proc, below=of fill] (inc) {$k \leftarrow k+1$};
+
+\node[proc, right=6.2cm of loop, text width=4.3cm] (best)
+  {\textbf{Pick the best end point}\\[1pt]
+   $\min_{k,j}\ f_k(j)+\text{eager cost above } j$};
+
+\node[proc, below=of best, text width=4.3cm] (back)
+  {\textbf{Backtrack}\\[1pt]
+   follow $\mathit{arg}_k(j)$ back to $0$\\
+   $\Rightarrow$ set $S=\{s_1<\dots<s_K\}$};
+
+\node[io, below=of back, text width=4.6cm] (out)
+  {\textbf{Output}\\[1pt]
+   \texttt{\footnotesize cudagraph\_capture\_sizes = S}};
+
+\node[term, below=of out] (stop) {End};
+
+% arrows
+\draw[flow] (start) -- (in);
+\draw[flow] (in) -- (clean);
+\draw[flow] (clean) -- (prefix);
+\draw[flow] (prefix) -- (init);
+\draw[flow] (init) -- (loop);
+\draw[flow] (loop) -- node[right, font=\small\bfseries, text=gpTeal] {Yes} (fill);
+\draw[flow] (fill) -- (inc);
+\draw[flow] (inc.west) -- ++(-0.9,0) |- (loop.west);
+\draw[flow] (loop) -- node[above, font=\small\bfseries, text=gpAmber] {No} (best);
+\draw[flow] (best) -- (back);
+\draw[flow] (back) -- (out);
+\draw[flow] (out) -- (stop);
+
+% syllabus notes
+\node[unit] at ($(clean.east)+(0.25,0)$) {Unit I: correctness proof};
+\node[unit] at ($(prefix.east)+(0.25,0)$) {Unit I: $O(1)$ per group};
+\node[unit] at ($(fill.east)+(0.25,0.25)$) {Unit III: dynamic programming\\(like OBST / matrix chain)};
+\node[unit] at ($(fill.east)+(0.25,-0.45)$) {Unit II / III: D\&C, Knuth speed-up\\$O(KN^2)\rightarrow O(KN)$};
+
+\end{tikzpicture}
+\end{document}

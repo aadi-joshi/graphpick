@@ -1,0 +1,8 @@
+\subsection{Optimiser cost}\label{sec:eval-runtime}
+The optimiser is never the bottleneck. In vectorised NumPy on one CPU core, the exact layered DP solves
+$N=512$ shapes with $K=32$ graphs in 0.12\,s. Divide and conquer solves $N=32{,}768$ (the size of a TPU
+sequence-bucket range) with $K=32$ in 7.8\,s, and the priced variant in under 1\,s; all exact solvers agree
+to machine precision. For the split grids of Section~\ref{sec:eval-e2e} (decode and token-keyed families
+with 112 and 97 measured candidate sizes), computing both frontiers and the exact allocation takes under half a
+second, including loading the curves. That is less time than capturing a single graph set, and the
+profile it consumes is a by-product of normal serving.

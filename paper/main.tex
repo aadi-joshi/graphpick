@@ -1,0 +1,66 @@
+\documentclass[journal]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{algorithm}
+\usepackage[noend]{algpseudocode}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{remark}{Remark}
+
+\newcommand{\Opt}{\mathrm{OPT}}
+\newcommand{\sysname}{GraphPick}
+\newcommand{\pending}[1]{\textcolor{red}{#1}}
+
+\begin{document}
+
+\title{GraphPick: Optimal CUDA Graph Selection\\for LLM Inference Serving}
+
+\author{Aadi~Joshi,
+        Manav~Sharma,
+        Tanvesh~Deshmukh,
+        and~Shilpa~M.~Katikar%
+\thanks{\raggedright A.~Joshi, M.~Sharma, T.~Deshmukh, and S.~M.~Katikar are with the Department of Computer
+Engineering, Vishwakarma Institute of Technology, Bibwewadi, Pune 411037, India (e-mail:
+toaadijoshi@gmail.com; manav2707sharma@gmail.com; tanveshdeshmukh1826@gmail.com;
+shilpa.katikar@vit.edu).}}
+
+\markboth{Manuscript draft}%
+{Joshi \MakeLowercase{\textit{et al.}}: GraphPick: Optimal CUDA Graph Selection for LLM Inference Serving}
+
+\maketitle
+
+\begin{abstract}
+\input{sec/abstract}
+\end{abstract}
+
+\begin{IEEEkeywords}
+LLM inference serving, CUDA graphs, dynamic programming, Monge property, quadrangle inequality,
+NP-hardness, padding, static-shape bucketing.
+\end{IEEEkeywords}
+
+\input{sec/intro}
+\input{sec/background}
+\input{sec/problem}
+\input{sec/theory}
+\input{sec/system}
+\input{sec/eval}
+\input{sec/related}
+\input{sec/conclusion}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

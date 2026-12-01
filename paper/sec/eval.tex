@@ -1,0 +1,287 @@
+\section{Evaluation}\label{sec:eval}
+
+We ask five questions. Do measured costs have the structure the theory assumes, and what does a
+padded step cost (\S\ref{sec:eval-curves})? How many graphs does a workload need, and does \sysname{}
+match vLLM's default with fewer (\S\ref{sec:eval-e2e})? What do fewer graphs buy in memory and start-up
+(\S\ref{sec:eval-mem})? How accurate is the cost model, and how wrong is the full-graph model it
+replaces (\S\ref{sec:eval-model})? Do the conclusions hold on another engine version and other GPUs
+(\S\ref{sec:eval-032})?
+
+\subsection{Setup}\label{sec:eval-setup}
+\paragraph{Hardware and software}
+The main study uses vLLM~0.34.0 (released 16 November 2026) with PyTorch~2.14 and CUDA~13.0, Model
+Runner~V2, the default \texttt{FULL\_AND\_PIECEWISE} graph mode and split capture lists, on two AWS
+instances: \texttt{g6.xlarge} (NVIDIA L4, 24\,GB, Ada) and \texttt{g4dn.xlarge} (NVIDIA T4, 16\,GB,
+Turing; vLLM selects the Triton attention backend and FP16 there). Under sustained load the L4 runs at
+its 72\,W power cap, at about half its peak SM clock, as it would in production; all runs share this
+condition. A second study (\S\ref{sec:eval-032}) used vLLM~0.32 on A10G and L4 GPUs.
+\paragraph{Models}
+Qwen3-0.6B, 4B and 8B~\cite{qwen3}, dense, in BF16 (FP16 on the T4). On the L4, the 8B model leaves
+only about 3\,GB for the KV cache (about 20{,}000 tokens), which makes it the memory-bound case.
+\paragraph{Configurations}
+On the L4: A, Qwen3-0.6B on Azure-conv at 16\,req/s (heavy load); B, Qwen3-0.6B on BurstGPT at 6\,req/s
+(light load, median decode batch~4); C, Qwen3-4B on Azure-code at 4\,req/s (prefill-heavy); M, Qwen3-8B on
+Azure-conv at 2\,req/s (KV-bound). On the T4: A and B, Qwen3-0.6B on the same traces at 2\,req/s.
+\paragraph{Workloads}
+Three public production traces: the Azure LLM inference trace 2023~\cite{splitwise}, \emph{conversation}
+(mean 821 input / 259 output tokens after capping at 2048/512) and \emph{code} (1249/26), and
+BurstGPT~\cite{burstgpt} conversation logs (553/249). Arrival times keep each trace's burst pattern,
+rescaled to a target mean rate. Requests use random token IDs of the trace's lengths with
+\texttt{ignore\_eos}, so every capture set performs identical work. Prefix caching is off, so step shapes
+are not perturbed by cache hits. \sysname{} profiles the first $R$ requests of the trace (segment~A) with
+vLLM's default lists and is evaluated on the next $R$ (segment~B), with $R=600$ ($R=300$ for configuration~M
+and on the T4), so sets are always tested on traffic they were not fitted to.
+\paragraph{Capture sets compared}
+vLLM's default (35 decode + 51 token-keyed graphs with \texttt{max\_num\_seqs}$=256$);
+\sysname-12 and \sysname-24 (a total budget of 12 or 24 graphs, split across the two families by
+Theorem~\ref{thm:alloc}); \sysname-priced (start-up priced for a one-hour instance); uniform-12 (6 evenly
+spaced sizes per family); powers of two (9 + 10 graphs); and no graphs at all. Configuration~M, whose
+runs take about 13 minutes each, compares the default, \sysname-priced, powers of two and no graphs.
+\paragraph{Methodology}
+Each (configuration, set) pair is run three times, in a different random order of sets per repetition;
+repetition $r$ of every set uses the same prompts and arrival times. We report the mean of the per-repetition
+change relative to the default with a 95\% $t$-interval ($n=3$). For step-time comparisons the KV-cache size
+is pinned to the same value for every set, so only the capture set differs. In the memory study
+(configuration~M) each set instead gets the KV budget that remains after its own graph memory, with the
+activation reserve held fixed (\S\ref{sec:eval-mem}). GPU time is the sum of forward-pass times measured with CUDA events, the quantity CSS
+minimises; we also report output throughput, time per output token (TPOT), time to first token (TTFT),
+start-up time, graph memory and KV capacity.
+
+\subsection{Measured costs}\label{sec:eval-curves}
+Fig.~\ref{fig:curves34} shows the family curves and Table~\ref{tab:costs34} summarises them. Three
+observations drive everything that follows.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig34/curves34.pdf}
+\caption{Measured family costs on vLLM~0.34 (GPU time per step, CUDA events). Top: decode steps with
+every request count captured (exact size), with only the 256-request graph captured (every batch padded
+to it), and without graphs, at 1{,}024 tokens of context; beyond the batch at which that context no longer
+fits in the KV cache, the context shrinks so that the batch fits, which is the region serving can reach.
+Bottom: token-keyed (PIECEWISE) steps of $t$ tokens, exact size, padded to the 2{,}048-token graph, and
+without graphs. All axes are logarithmic.}
+\label{fig:curves34}
+\end{figure*}
+
+\begin{table*}[t]
+\centering\footnotesize
+\caption{Measured costs on vLLM~0.34: GPU time (ms) of a decode step of one request at 1{,}024 tokens of
+context with its own graph, without graphs, and the time added by padding it to the 256-request graph;
+graph-less/graph time of token-keyed steps of 64 and 512 tokens; capture time and memory per graph for
+the decode (d) and token-keyed (p) families.}
+\label{tab:costs34}
+\input{tab/costs34}
+\end{table*}
+
+\emph{Graph benefit depends on the model and the GPU, and it is small for large models.} For Qwen3-0.6B on
+the L4, a decode step of one request at 1{,}024 tokens of context takes 5.2\,ms with its graph and
+11.4\,ms without ($2.2\times$), but the gain falls to $1.3\times$ at 8 requests and to within 6\% from 16 requests
+on; token-keyed graphs halve steps of up to 384 tokens (about 5 vs.\ 10\,ms), gain 3\% at 512 tokens and
+nothing from 768 tokens on. For Qwen3-8B on the same GPU, decode graphs save 1\% at small batches and 7--8\%
+at 32--128 requests, and token-keyed graphs gain nothing at any size (graph and graph-less steps agree
+within 2\%), so every token-keyed graph the default captures is pure cost.
+
+\emph{Padding into a graph that is too large is expensive, and how expensive depends on the model and
+the GPU.} Padding a single long-context request into the 256-request decode graph costs 3.6\,ms
+($+69\%$) for the 0.6B model on the L4, doubles the step for the 8B model (55.7 to 111\,ms), and costs
+13.8\,ms ($+180\%$) for the 0.6B model on the T4, whose Triton attention kernel runs a fixed grid for the
+captured batch. Padding a short prefill into the 2{,}048-token graph costs 40\,ms for the 0.6B model and
+550\,ms for the 8B model on the L4. These are the costs that a coarse or misplaced capture list pays.
+
+\emph{Curves have fine structure.} On the T4, the 0.6B decode curve at 1{,}024 tokens of context is a
+staircase with plateaus five requests wide and 9--13\,ms steps between them (e.g.\ 45.8\,ms at 16 requests,
+57.0\,ms at 17), and the token-keyed curves on both GPUs are non-monotone in places.
+
+\paragraph{What a graph costs to keep}
+Capturing the 112 decode sizes of a curve sweep takes 5\,s and 0.51\,GiB for the 0.6B model and 11\,s and
+0.53\,GiB for the 8B model on the L4 (40--100\,ms and 4--5\,MiB per graph); the 97 token-keyed sizes take
+21\,s and 0.86\,GiB for the 8B model (216\,ms and 9\,MiB per graph). On the L4, vLLM~0.34's default 86
+graphs take 0.42\,GiB for the 0.6B model and 0.53\,GiB for the 8B model, whose KV cache is only about 3\,GiB.
+
+\subsection{End to end: the same speed with far fewer graphs}\label{sec:eval-e2e}
+Table~\ref{tab:e2e34} and Fig.~\ref{fig:e2e34} report every configuration. ``Graph steps'' counts the
+decode steps and the token-keyed steps up to the larger ceiling of the two sets being compared, i.e.\ the
+steps a capture set can affect; ``all'' counts every step. Both process identical requests in every run.
+
+\begin{table*}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{End to end on vLLM~0.34, held-out trace segments, mean of three repetitions with the 95\% confidence
+half-width of the paired change. Changes are relative to vLLM's default lists (35 decode + 51 token-keyed
+graphs). The KV cache is pinned to the same size for every set except in configuration~M, where each set's KV
+budget is the fixed activation reserve minus its own graph memory. A \sysname{} budget is an upper bound: when
+further graphs bring no predicted gain the optimiser stops (e.g.\ 18 graphs for \sysname-24 on configuration~C).}
+\label{tab:e2e34}
+\input{tab/e2e34}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig34/e2e_gpu_s.pdf}
+\caption{Change in total GPU time relative to vLLM's default (mean and 95\% CI over three repetitions).
+Negative is better. In configuration~M the smaller sets are faster because the KV memory they free lets each
+step serve more requests.}
+\label{fig:e2e34}
+\end{figure*}
+
+\paragraph{On the L4, graphs barely move step time, so most of the default's graphs are wasted}
+On the two Qwen3-0.6B configurations, every capture set, including none at all, lands within 1.4\% of
+the default's GPU time. Under the heavy load of configuration~A (decode batches of median 28 at about
+1{,}000 tokens of context, and 79\% of token-keyed steps above the 512-token ceiling), the spread is within
+run-to-run noise. Under the lighter load of configuration~B (median decode batch~4), running with no graphs
+costs only 1.4\% GPU time and 2.4\% TPOT. Two engine features hide most of the launch overhead that
+graphs remove: \texttt{torch.compile} fuses the eager path into far fewer kernels, and asynchronous scheduling
+lets the CPU launch step $i{+}1$ while the GPU runs step $i$. Synchronous micro-benchmarks, where every
+step waits for the CPU, overstate the benefit of graphs on this engine by an order of magnitude (a 0.6B
+decode step at batch~4 is 70\% slower without graphs when measured that way). In this regime the right
+capture set is a \emph{small} one. \sysname-12 uses 12 graphs instead of 86 and stays within 0.3\% of the
+default's total GPU time in both configurations ($-0.05\%\pm1.7$ and $+0.27\%\pm0.12$); the one measurable cost
+is about 1\% of decode GPU time on configuration~A, where batches of 3--28 requests are padded to 29.
+\sysname-priced (11 and 18 graphs) is statistically indistinguishable from the default in both
+configurations; with configuration~A's sets it needs $4.7\times$ less graph memory and a quarter of the
+capture time (\S\ref{sec:eval-mem}).
+
+\paragraph{The T4 under heavy load behaves the same way}
+In configuration~A on the T4, the 0.6B model's decode steps are long (7--230\,ms, dominated by the Triton attention kernel) and
+the trace's 2{,}048-token prefill chunks take 0.7\,s each, so even at 2\,req/s the server is saturated. Every
+capture set again lands within about 1\% of the default. On the steps a capture set can affect (decode
+steps and token-keyed steps up to the larger of the two ceilings), the three \sysname{} sets (9--24 graphs)
+are within $+0.07\%$ of the default and running without graphs costs $+0.5\%$; in total GPU time they are
+$+1.1\%$ ($\pm0.6$--$1.1$), a difference that lies entirely in the 2{,}048-token chunks that run without graphs
+under every set and so reflects batching dynamics rather than the capture set.
+
+\paragraph{Where the separable model misses: T4-B}
+Configuration~B on the T4 (median decode batch~7) is the one place where a \sysname{} set was worse than
+the default. Total GPU time is unchanged for every \sysname{} set ($-0.04\%$ to $+0.17\%$), but decode GPU
+time is 1.1--1.4\% higher, and because this server runs close to saturation, that small loss of service rate
+becomes a 33--34\% higher mean TTFT. Running without graphs shows the same effect ($+1.7\%$ decode time,
+$+33\%$ TTFT), while uniform-12, whose decode steps happened to be 2\% \emph{faster} than the default's,
+lowers mean TTFT by 21\%. The \sysname{} decode list $\{4,5,6,7,16,172,256\}$ pads every batch of 17--171 requests
+into the 172-request graph, which on the T4 costs about 1\% of decode time. The separable model predicted the
+\sysname{} sets' change in total GPU time to within 0.3 points ($\approx0$; measured $-0.04\%$ to $+0.17\%$),
+but it cannot predict the TTFT consequence, nor uniform-12's 2\% gain: near saturation, a small change in step time
+changes how the scheduler batches decodes and interleaves prefill chunks, and that feedback, not the per-step
+cost, moves TTFT and even total GPU time. A piecewise-separable decode model with padded references at 16, 64
+and 256 requests does not change this (it predicts $+4.9\%$ for uniform-12). Every per-step cost model
+evaluated on a fixed step sequence, ours included, shares this limitation (Section~\ref{sec:conclusion});
+for a server operated near saturation, a capture set should be validated end to end before deployment.
+
+\paragraph{Raising the ceiling: configuration C}
+On the prefill-heavy Qwen3-4B configuration, 98\% of token-keyed steps are full 2{,}048-token prefill chunks,
+which vLLM's default (ceiling 512) runs without graphs. Because CSS prices the fallback tail, \sysname{}
+decides where the token-keyed graphs should end, and here it raises the ceiling: all three \sysname{} sets
+capture 2{,}048 tokens (plus 1{,}472 and 1{,}600), where the measured graph saves 0.3--1.8\% for this model.
+End to end, they are $0.2$--$0.5\%$ faster in GPU time and $1.8$--$2.9\%$ lower in mean TTFT, within noise but
+in the predicted direction, with 12--18 graphs instead of 86; their graph memory is barely lower (0.33 vs.\
+0.38\,GiB) because the large token-keyed graphs are expensive to keep. Uniform-12 and running without graphs
+cost 1.4--1.5\% of decode time. This is the regime vLLM's open question is about~\cite{vllm62556}: for this
+model, a fine extension of the ceiling is worth a little, and CSS finds it from the measured fallback/graph
+ratio rather than by trial.
+
+\paragraph{Why this differs from our earlier study}
+On vLLM~0.32, eight uniformly spaced graphs cost up to 19.6\% more GPU time than the default
+(\S\ref{sec:eval-032}). On vLLM~0.34, twelve uniformly spaced graphs cost at most
+0.6\% of total GPU time and 1.8\% TPOT in any configuration. The newer engine hides
+launch overhead (above), and its default decode graphs cover small batches densely, so a set must be
+badly placed to pad tiny batches into large graphs. Capture-set choice has become mainly a memory and
+start-up decision, which is where \sysname's priced and budgeted variants apply.
+
+\subsection{What fewer graphs buy: memory and start-up}\label{sec:eval-mem}
+\paragraph{How many graphs are worth capturing?}
+The priced variant answers this directly (Theorem~\ref{thm:alloc}(iii)): with each family's frontier
+computed once, an instance that will serve for $H$ seconds should capture the $k_f$ graphs that minimise
+$\Opt_f(k_f)+\lambda\tau_fk_f$, where $\tau_f$ is the measured capture time per graph of family $f$
+(Table~\ref{tab:costs34}) and $\lambda$ converts start-up seconds into GPU time per unit of profiled
+serving. Table~\ref{tab:priced34} lists the result for every configuration. A one-minute instance, typical
+of a serverless burst, should capture only 3--8 graphs; a one-hour instance 6--37; a day-long instance
+21--55. The default's 86 graphs are never optimal, and the predicted step-time cost of the smaller sets is
+within $\pm0.8\%$ of the default in every case, consistent with the end-to-end measurements.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Graphs worth capturing (decode + token-keyed) as a function of instance lifetime, from the priced
+optimum with measured capture times. vLLM's default captures 35 + 51 in every case.}
+\label{tab:priced34}
+\input{tab/priced34}
+\end{table}
+
+\paragraph{Memory}
+For the 8B model on the L4, KV capacity is the binding constraint: under the Azure-conv load the server
+holds as many requests as fit in about 20{,}000 tokens of KV cache, and the rest wait. Configuration~M gives
+every capture set the KV budget that vLLM itself computes with the same activation reserve, so that the
+only difference between sets is their graph memory (see the pitfall below). vLLM's default 86 graphs leave
+18{,}688 tokens of KV cache; \sysname-priced captures 7 decode graphs and no token-keyed graphs (the 8B
+token-keyed graphs save nothing, Table~\ref{tab:costs34}) and leaves 22{,}016 tokens, 18\% more. That raises
+output throughput by $7.9\%\pm0.2$ (163 to 176 tokens/s) and lowers mean TTFT by $13.4\%\pm1.0$ and P99 TTFT by
+$11.2\%\pm0.3$ (Table~\ref{tab:e2e34}); TPOT rises by 9.5\% because each step now serves more requests, and
+total GPU time falls by 7.1\% because larger batches use the GPU better. Capture takes 1\,s instead of 11\,s.
+Powers of two (19 graphs, 0.19\,GiB) recover four fifths of the gain ($+6.2\%$ throughput). Capturing nothing
+at all is 1.4 points better again ($+9.3\%$), which agrees with the priced analysis: for this model on this
+GPU, almost no graph pays for its memory, and the few that \sysname{} keeps serve the small decode batches of
+lighter load.
+
+\paragraph{Start-up}
+Table~\ref{tab:startup34} measures start-up on the L4 with vLLM sizing the KV cache itself. Fewer graphs
+shorten engine initialisation (memory profiling, KV-cache allocation and graph capture) by 36--45\% for all
+three models, from 8.4 to 5.4\,s for the 0.6B model, 12.7 to 7.2\,s for the 4B and 22.1 to 12.2\,s for the 8B,
+which is within 0.7--2.1\,s of running without graphs at all. Time to ready falls by 11--26\%; the rest is
+weight loading, which no capture set changes. Graph memory falls $4.2$--$7.6\times$ for the 0.6B and 8B models
+and goes to the KV cache ($+2\%$ and $+11$--$13\%$ tokens). For the 4B model it falls only $1.4\times$,
+because \sysname{} keeps the large 2{,}048-token graphs that pay for themselves on that workload
+(configuration~C). Changing the capture list has one hidden cost: vLLM's compilation cache is keyed on the
+configuration, so the first start with a new list recompiles (18.5\,s for the 0.6B model), and later starts
+load from the cache. A deployment should build the cache once per capture list, as it already does per model.
+
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Start-up on the L4 (vLLM sizes the KV cache; median of three starts, warm compilation cache). Ready:
+engine construction to serving, including weight loading; engine: memory profiling, KV-cache allocation and
+capture; capture: vLLM's own log, in whole seconds.}
+\label{tab:startup34}
+\input{tab/startup34}
+\end{table}
+
+\paragraph{A pitfall: the activation profiler}
+When vLLM sizes the KV cache itself, the ``peak activation'' that its memory profiler measures before
+sizing the cache varies between runs of the \emph{same} configuration, by up to 0.9\,GiB for the 8B model
+(0.24 vs.\ 1.14\,GiB), more than the 0.46\,GiB of graph memory that \sysname{} saves. A comparison of
+capture sets that lets each run size its own cache therefore measures the profiler, not the sets; our first
+8B runs showed exactly this. Deployments that change their capture list should fix the activation reserve
+(here via \texttt{kv\_cache\_memory\_bytes}), and our memory study does so. Our earlier study on vLLM~0.32
+met the same confound, caused there by cold compilation of new shapes, which inflated the measured
+activation of a freshly configured set and cost it up to 16\% of its KV cache.
+
+\subsection{Is the cost model right?}\label{sec:eval-model}
+For every configuration whose KV cache is pinned and every non-default capture set, we predict the change
+in GPU time relative to the default on the default runs' own step sequences,
+$\sum_{\text{steps}}[h_n(\sigma_S(n))-h_n(\sigma_D(n))]$, under the separable model~\eqref{eq:g} and under
+the full-graph model $h_n(s)=c(s)$, and compare it with the measured mean change over the three repetitions
+(Fig.~\ref{fig:validate}). Across the 25 comparisons (five configurations on two GPUs), the separable
+model's mean absolute error is 0.64 percentage points (median 0.34), close to the run-to-run standard deviation
+of the measurements (median 0.24, at most 0.80); the full-graph model's is 13.8 points (median 8.5, at most
+52). The full-graph model ranks some sets correctly but overstates every difference by one to two orders of
+magnitude, because it charges each padded slot the cost of a real request with a full context; its predictions
+are what made our first study expect gains of up to 11\% that did not materialise end to end. The separable
+model has one large miss, uniform-12 on T4-B (5.6 points), the batching-feedback case discussed above; without
+it, its mean error is 0.43 points. Its other errors above one point have two sources. On T4-A (about 1.2 points
+for each \sysname{} set) the measured difference lies in 2{,}048-token chunks that run without graphs under
+every set, i.e.\ in batching dynamics that no capture-set model sees. On L4-B, uniform-12 (1.5 points) pads
+one- and two-request steps at long context into a 43-request graph, where the single 256-request reference
+overstates the penalty (predicted $+2.1\%$, measured $+0.6\%$). Adding padded references
+at 16 and 64 requests and using the nearest larger reference for each graph size (a piecewise-separable model,
+still solved exactly by the $O(KN^2)$ DP of Section~\ref{sec:theory}) reduces the error on L4 configuration~A
+from 0.12 to 0.08 points but not elsewhere (0.65 vs.\ 0.69 on L4-B, 0.86 vs.\ 0.91 on T4-A), and it does not
+remove the feedback miss; two sweeps per family and the separable model are therefore enough.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig34/validate.pdf}
+\caption{Predicted vs.\ measured change in GPU time relative to vLLM's default, for every pinned
+configuration and capture set (error bars: one standard deviation over three repetitions). Circles: the
+separable padded-cost model; triangles: the full-graph model.}
+\label{fig:validate}
+\end{figure}
+
+\input{sec/eval032}
+\input{sec/evalrt}

@@ -1,0 +1,34 @@
+\section{Discussion and Conclusion}\label{sec:conclusion}
+
+\paragraph{Limitations}
+(i) Our GPUs have 16--24\,GB and our models are dense models of up to 8B parameters (plus one MoE model
+in the earlier study). The effects that make capture sets expensive, gigabytes of graph memory and
+minutes of capture, are largest on multi-GPU deployments of large MoE models with speculative decoding,
+which we could not run~\cite{vllm62556,vllm70195}. The algorithms take measured costs as input and do
+not depend on scale. (ii) The step-shape histogram depends on the capture set, because faster or slower steps
+change batching. We profile once with the default lists and evaluate each set on a fixed step sequence. This
+predicted the GPU time of \sysname's own sets well in every configuration we ran, but near saturation the
+feedback can move time-to-first-token by tens of percent and total GPU time by about 2\% (T4
+configuration~B), and no per-step model captures it;
+iterating profile and optimisation, or a queueing model of the scheduler, are natural extensions. (iii) The separable padded-cost model is approximate for one to three requests at long
+contexts, where it errs on the conservative side, and run-to-run variation from batching dynamics and
+the L4's power cap is up to about 1\% of GPU time, below which we do not claim differences. (iv) We optimise mean step time. Tail-latency
+objectives are not additive over steps and would need a different formulation.
+
+\paragraph{Conclusion}
+Which shapes to capture is a small decision that touches every forward pass of a serving engine, and
+every engine still makes it by hand. We showed that it is a shortest $K$-link path problem on a line. After
+the dominance lemma removes the effect of non-monotone measured costs, the problem is Monge, so it is
+solvable in $O(KN)$ time. Its cost-versus-$K$ frontier is convex when the ceiling is fixed or
+dispatch is best fit (but not in general), which makes splitting a graph budget across graph families a greedy decision. With
+per-graph memory budgets it becomes knapsack-hard, even with monotone costs, but remains
+pseudo-polynomially solvable and admits an FPTAS. We also showed that the cost model every padding argument
+relies on, that a padded step costs as much as a full one, is wrong on current engines by up to $21\times$,
+and we replaced it with a separable model that two sweeps calibrate. In \sysname, sets of 7--24 optimised graphs matched the GPU time and throughput of vLLM~0.34's
+86 to within about 1\% in every configuration we ran while cutting engine initialisation by 36--45\%, and for
+a memory-bound 8B model the memory they free raised throughput by
+7.9\% and cut mean time-to-first-token by 13\%. On this engine graphs move end-to-end speed by only a few
+percent, so capture-set selection has become chiefly a memory and start-up decision, which the priced variant
+turns into a rule that depends on the instance's lifetime. The same
+algorithms apply unchanged to the bucket sets of TPU, NPU and Inferentia runtimes and to the encoder graph
+budgets of multimodal models.
