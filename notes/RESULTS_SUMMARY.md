@@ -1,69 +1,67 @@
-# Progress summary: OptiCap (optimal CUDA-graph capture-set selection)
+# GraphPick: results summary
 
-Session of 2026-10-23, 20:15 to around 03:00 IST. Everything ran on AWS: g5.xlarge (A10G), g6.xlarge (L4) and a
-t3.large for analysis and LaTeX. Draft paper: `paper/main.pdf`. Code: `code/` (see `code/README.md`).
-Literature review: `notes/literature_review.md`.
+Paper: `paper/main.pdf` (IEEE journal format). Earlier Elsevier draft: `paper/archive_elsarticle/`.
+Course mapping: `notes/daa_syllabus_mapping.md`. Literature review: `notes/literature_review.md`
+(plus the December 2026 update below).
 
-## What the paper claims (and what backs it)
+## What changed in session 2 (December 2026)
 
-1. **Formulation.** Capture-set selection (CSS): choose at most K shapes, or shapes within a memory budget, to
-   minimise expected step time under the engine's smallest-fit padding rule, with an eager tail. Covers
-   vLLM's FULL (decode) and PIECEWISE (mixed) graphs jointly.
-2. **Theory (proved; machine-checked on small instances).**
-   - CSS is a minimum-weight K-link path, solved by an O(KN^2) DP.
-   - Dominance lemma: a graph slower than a larger captured graph is useless, so we can replace c by its
-     suffix minimum.
-   - Monge theorem (for any per-item cost monotone in the bucket), which gives O(KN) via SMAWK, an
-     O(KN log N) D&C, and convex OPT(K). Convexity yields an exact "capture one more graph?" rule.
-   - The memory-budget variant is weakly NP-hard (knapsack reduction) and has a pseudo-polynomial DP.
-   - Greedy is suboptimal (4-shape counterexample; up to 9.5% worse on random instances).
-   - Checks: DP = brute force on 300 instances, DP = ILP (HiGHS) on 240 instances, and the knapsack gadget verified.
-3. **Measurements (A10G, L4; Qwen2.5-0.5B/1.5B/7B, OLMoE-1B-7B; vLLM 0.32).**
-   - Latency curves are staircases (10-47% jumps at 128/256/384) and non-monotone. Up to 10 default sizes
-     are dominated by a larger default size. On A10G/0.5B, the 64-token graph beats 44 of the 47 graphs for
-     17-63 tokens.
-   - Graph benefit ranges from 4.5x (0.5B, A10G, batch 1) to none (7B; on L4 graphs are even 3% slower at
-     batch 512).
-   - In MoE models, vLLM masks padded tokens out of expert routing, so padding is nearly free (13 vs 56 ms).
-     A model must use the padded-cost h(n,s), not c(s).
-   - Capture costs 104-347 ms per size; 512 sizes cost 14-74% of KV capacity.
-4. **Model-based results (measured curves, synthetic loads).** Over 32 settings the optimum matches the
-   51-graph default with a median of 3 graphs (max 22). The optimal 51-graph set is up to 11.1% faster.
-   Powers of two are up to 19% slower and uniform spacing is worse in 28/32 settings. Start-up pricing gives
-   0-12 graphs for 1-minute instances and 8-51 for 1-hour ones. A 16-graph set fitted to a mixture of loads is
-   never more than 0.34% worse than the default at any load.
-5. **End-to-end (real traces, held-out segments; 8 configs = 2 GPUs x {0.5B, 1.5B, 7B, OLMoE} x {Azure-conv, Azure-code, BurstGPT}).**
-   - 8-16 DP graphs: -1.3% to +1.2% graph-step GPU time vs the 51-graph default (total -1.6% to +0.9%), with 20-67% of its
-     capture time and 29-58% of its graph memory.
-   - Zero-noise configs (bit-identical repeats):
-     - A10G/7B/Azure-conv: DP sets give -1.4 to -1.6% GPU time, +1.2 to +1.6% throughput, and -5 to -7% mean TTFT.
-     - A10G/0.5B/BurstGPT: DP sets give -1.6% mean TPOT and -9% P99 TPOT.
-   - Naive small sets lose: uniform-8 costs up to +19.6% graph-step GPU time (+30% TPOT in one config); powers of two cost up
-     to +2.4% (and +4.4% on decode).
-   - At equal size (51), the default is near-optimal on long-context traffic (-1.0..+0.5%).
-6. **Start-up cost (measured).** Capture time is 0.56 s + 37 ms per size (0.5B) and 0.97 s + 135 ms per size (7B). The
-   graph pool is about 4 MiB per size. KV capacity lost for 7B/L4 is 4.2% (8 sizes), 5.1% (16), 10.6% (64) and 61% (512).
+1. **Literature brought up to date.** vLLM 0.34.0 (16 Nov 2026) split the capture list into decode (request
+   count) and prefill (token count) lists; issue #62556 is still open; PR #70195 hand-trims graphs (+56% KV);
+   SGLang lists bucket tuning as future work; Cairn (arXiv 2611.16180) shows capture stays on the cold-start
+   critical path. Closest prior work: Jang et al. (arXiv 2609.34663, exhaustive simulator search over ~2,077
+   NPU configurations) and SpeechNet (heuristic graph pool). Nobody selects capture sets optimally.
+2. **Theory corrected and extended** (paper Sec. IV, all machine-checked):
+   - The old draft's claim "OPT(K) is always convex" was false: a 6-shape counterexample with the engines'
+     eager tail. Convexity holds with a fixed ceiling or best-fit dispatch (exchange/uncrossing proof).
+   - New: split-grid (multi-family) allocation. Greedy is optimal across families when frontiers are convex
+     (but not within a family; strict 4-shape counterexample), exact min-plus DP otherwise.
+   - New: memory-budgeted CSS is NP-hard even with monotone costs and memory; pseudo-poly DP; FPTAS.
+3. **A padded step is not a full step** (paper Sec. V-A, Fig. 2). The full-graph model (padded step = full
+   graph) overstates padding by up to 21x at long context; padded prefill rows can cost more than a real
+   step. A separable model from two sweeps predicts held-out padded costs within ~0.1 ms.
+4. **New end-to-end study on vLLM 0.34** (L4 and T4, Qwen3 0.6B/4B/8B, 3 traces, 3 repetitions, 95% CIs).
 
-## Honest caveats (read before submitting)
+## Main results (vLLM 0.34)
 
-- **Real-trace end-to-end gains over the default are small** (≤1.6%). The defensible headline is *"8-16 optimised
-  graphs match or beat the 51-graph default while cutting capture time up to 5x and graph memory up to 3x; naive small
-  sets lose up to 20%"*. The large model-based gains (up to 11%) come from short-context curves and do not transfer to
-  long-context traffic. The paper says so explicitly.
-- **The cost model's resolution is about 1%.** Predicted differences below that are noise. Using the padded-cost model on dense
-  models let the DP chase noise, so it is used only for MoE.
-- **A memory-profiler confound was found.** With new shapes on first start, torch.compile's cold compilation inflated
-  vLLM's "peak activation" (0.65 to 1.4 GiB on 7B/L4) and shrank the KV cache by up to 16%. Later runs pin
-  `num_gpu_blocks_override` (configs marked PIN). Earlier configs (A10G-1.5B, L4-0.5B-conv, L4-1.5B-code,
-  A10G-OLMoE) are unpinned. Their KV differences are 0-2.6% and those loads were not KV-bound.
-- Two 24 GB GPUs only, models ≤ 7B. The effects that make this matter most (GBs of graph memory, minutes of
-  capture) are larger on multi-GPU deployments with big MoE models, which we could not run.
-- Author name and email in `paper/main.tex` are placeholders. Verify every bib entry before submission
-  (2026 arXiv/GitHub items were checked online; textbook and classic entries were written from memory).
+| Config | Finding |
+|---|---|
+| L4-A, 0.6B, heavy load | All sets incl. no graphs within noise; GraphPick-12 -0.05% +- 1.7 GPU time |
+| L4-B, 0.6B, light load | No graphs costs only +1.4% GPU; GraphPick-12 +0.27% +- 0.12; priced (18 graphs) indistinguishable |
+| L4-C, 4B, prefill-heavy | GraphPick raises the token-keyed ceiling to 2048 (98% of steps are 2048-token chunks): -0.2..-0.5% GPU, -2..-3% TTFT (within noise) |
+| **L4-M, 8B, KV-bound** | **GraphPick-priced (7 graphs) frees 18% KV: +7.9% +- 0.2 throughput, -13.4% +- 1.0 mean TTFT, -11% P99 TTFT** |
+| T4-A, 0.6B | GraphPick sets within +0.07% on graph-eligible GPU time |
+| T4-B, 0.6B, near saturation | GPU time unchanged, but **+34% mean TTFT** for GraphPick (and for no graphs): ~1% slower decode amplified by queueing; uniform-12 got -21%. Model cannot capture batching feedback (reported as a limitation) |
 
-## Suggested next steps
+- Start-up (L4, vLLM sizes KV, warm compile cache, median of 3): engine initialisation 36-45% shorter
+  (0.6B 8.4 -> 5.4 s, 4B 12.7 -> 7.2 s, 8B 22.1 -> 12.2 s), time to ready 11-26% shorter, graph memory
+  4.2-7.6x smaller for 0.6B/8B (1.4x for 4B, which keeps its 2048-token graphs).
+- Cost-model validation (25 comparisons): separable model mean error 0.64 points (median 0.34), full-graph
+  model 13.8 (median 8.5).
+- Lifetime rule (priced variant): 3-8 graphs for a 1-minute instance, 6-37 for 1 hour, 21-55 for 1 day;
+  vLLM always captures 86.
+- **Honest headline:** on vLLM 0.34 (async scheduling + torch.compile), graphs change end-to-end speed by only
+  a few percent on these GPUs, so the default's 86 graphs are mostly a memory and start-up cost. GraphPick's
+  7-24-graph sets keep GPU time and throughput and turn the freed memory into throughput where KV is binding.
+- vLLM 0.32 study (earlier session): naive sets lost up to 19.6%; coarse ceiling extension +7.8% TPOT.
 
-1. Repeat each end-to-end run 3 times (warm compile cache, pinned KV) and report means with confidence intervals.
-2. Measure curves with more samples per size (≥20) to push model resolution below 0.5%.
-3. Add the online re-fit experiment (histogram drift between traces) and a larger GPU (H100/L40S).
-4. Target venue: Journal of Systems Architecture or FGCS (Q1). Check the current SJR quartile.
+- Graph benefit (synchronous, per step): 0.6B decode at batch 1 is 2.2x faster with a graph on the L4,
+  2.6x on the T4, ~1.0x from 16 requests on; 8B decode only 1-8%; 8B token-keyed graphs ~0%.
+- A piecewise-separable model (padded references at 16/64/256) helps only on L4-A (0.12 -> 0.08 points),
+  not elsewhere, so GraphPick keeps the two-sweep separable model.
+
+## Pitfalls found
+- Changing the capture list invalidates vLLM's torch.compile cache: the first start with a new list
+  recompiles (18.5 s for 0.6B), later starts load from the cache in 0.2 s. With a warm cache, engine
+  initialisation is 12.4 s (default) vs 7.0 s (GraphPick-12) vs 3.6 s (no graphs) for 0.6B on the L4.
+- vLLM's activation profiler swings ~0.9 GiB between runs of the same config (8B), more than the graph
+  memory saved; memory comparisons must fix the activation reserve (`kv_cache_memory_bytes`).
+- Pinned-KV runs capture twice; startup numbers come from unpinned runs.
+- On the L4 under load, the GPU sits at its 72 W power cap (~1 GHz SM clock).
+
+## Authors
+Aadi Joshi, Manav Sharma, Tanvesh Deshmukh and Shilpa M. Katikar, Department of Computer Engineering,
+Vishwakarma Institute of Technology, Bibwewadi, Pune (names and e-mails are in `paper/main.tex`).
+
+## Compute
+About USD 12–13 of the USD 20 AWS budget used; all instances are terminated.
