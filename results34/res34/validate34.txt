@@ -1,0 +1,40 @@
+l4 A gp_priced  measured  +0.10% (sd 0.24)  separable  +0.01%  full-graph  +3.47%  piecewise[16, 64, 256]  +0.07%
+l4 A uniform12  measured  +0.25% (sd 0.15)  separable  +0.08%  full-graph  +5.57%  piecewise[16, 64, 256]  +0.19%
+l4 A gp24       measured  +0.04% (sd 0.11)  separable  -0.07%  full-graph  +3.41%  piecewise[16, 64, 256]  -0.01%
+l4 A pow2       measured  +0.54% (sd 0.32)  separable  +0.34%  full-graph  +3.77%  piecewise[16, 64, 256]  +0.41%
+l4 A gp12       measured  -0.06% (sd 0.67)  separable  +0.01%  full-graph  +3.47%  piecewise[16, 64, 256]  +0.07%
+pred_sep   MAE 0.12 pp  corr 0.93
+pred_full  MAE 3.76 pp  corr 0.33
+pred_pw    MAE 0.08 pp  corr 0.95
+l4 B pow2       measured  +0.11% (sd 0.29)  separable  +0.45%  full-graph  +8.64%  piecewise[16, 64, 256]  +0.48%
+l4 B gp12       measured  +0.27% (sd 0.05)  separable  -0.15%  full-graph +15.27%  piecewise[16, 64, 256]  +0.04%
+l4 B uniform12  measured  +0.63% (sd 0.02)  separable  +2.09%  full-graph +25.92%  piecewise[16, 64, 256]  +2.81%
+l4 B gp_priced  measured  +0.11% (sd 0.10)  separable  -0.25%  full-graph +12.01%  piecewise[16, 64, 256]  -0.09%
+l4 B gp24       measured  +0.36% (sd 0.09)  separable  -0.27%  full-graph +14.83%  piecewise[16, 64, 256]  -0.09%
+pred_sep   MAE 0.65 pp  corr 0.74
+pred_full  MAE 15.04 pp  corr 0.96
+pred_pw    MAE 0.69 pp  corr 0.80
+l4 C pow2       measured  -0.07% (sd 0.80)  separable  +0.00%  full-graph  +0.19%  piecewise[16, 64, 256]  +0.01%
+l4 C gp24       measured  -0.47% (sd 0.67)  separable  -0.07%  full-graph  +0.20%  piecewise[16, 64, 256]  -0.04%
+l4 C gp12       measured  -0.22% (sd 0.37)  separable  -0.04%  full-graph  +0.54%  piecewise[16, 64, 256]  -0.02%
+l4 C uniform12  measured  +0.16% (sd 0.65)  separable  +0.94%  full-graph  +2.49%  piecewise[16, 64, 256]  +0.47%
+l4 C gp_priced  measured  -0.41% (sd 0.75)  separable  -0.07%  full-graph  +0.23%  piecewise[16, 64, 256]  -0.04%
+pred_sep   MAE 0.35 pp  corr 0.83
+pred_full  MAE 0.93 pp  corr 0.80
+pred_pw    MAE 0.28 pp  corr 0.83
+t4 A uniform12  measured  -0.14% (sd 0.22)  separable  +0.30%  full-graph  +7.10%  piecewise[16, 64, 256]  +0.68%
+t4 A gp_priced  measured  +1.12% (sd 0.40)  separable  -0.03%  full-graph +10.73%  piecewise[16, 64, 256]  +0.00%
+t4 A pow2       measured  +0.41% (sd 0.47)  separable  +0.07%  full-graph  +0.83%  piecewise[16, 64, 256]  +0.09%
+t4 A gp24       measured  +1.17% (sd 0.25)  separable  -0.03%  full-graph +10.77%  piecewise[16, 64, 256]  +0.00%
+t4 A gp12       measured  +1.11% (sd 0.43)  separable  -0.04%  full-graph +10.72%  piecewise[16, 64, 256]  -0.01%
+pred_sep   MAE 0.86 pp  corr -0.97
+pred_full  MAE 7.30 pp  corr 0.64
+pred_pw    MAE 0.91 pp  corr -0.90
+t4 B gp24       measured  +0.08% (sd 0.14)  separable  -0.08%  full-graph +49.49%  piecewise[16, 64, 256]  +0.00%
+t4 B pow2       measured  +0.17% (sd 0.02)  separable  +0.15%  full-graph  +8.72%  piecewise[16, 64, 256]  +0.20%
+t4 B gp_priced  measured  -0.04% (sd 0.08)  separable  -0.04%  full-graph +49.46%  piecewise[16, 64, 256]  +0.04%
+t4 B gp12       measured  +0.17% (sd 0.20)  separable  -0.09%  full-graph +49.41%  piecewise[16, 64, 256]  -0.00%
+t4 B uniform12  measured  -1.98% (sd 0.05)  separable  +3.65%  full-graph +49.83%  piecewise[16, 64, 256]  +4.90%
+pred_sep   MAE 1.22 pp  corr -0.99
+pred_full  MAE 41.70 pp  corr -0.30
+pred_pw    MAE 1.45 pp  corr -0.99

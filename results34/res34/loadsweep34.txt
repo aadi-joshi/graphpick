@@ -1,0 +1,24 @@
+l4 q06 L=1024 mu=  4 K*=3 gp8=-0.00% gp12=-0.00% gp35=-0.00% pow2=+0.00% unif12=+3.15% fullmodel12=+0.00% convex=True
+l4 q06 L=1024 mu= 16 K*=4 gp8=-0.01% gp12=-0.01% gp35=-0.01% pow2=+0.03% unif12=+0.06% fullmodel12=+0.05% convex=True
+l4 q06 L=1024 mu= 48 K*=3 gp8=-0.00% gp12=-0.00% gp35=-0.00% pow2=+0.03% unif12=+0.00% fullmodel12=+0.11% convex=True
+l4 q06 L=1024 mu=128 K*=5 gp8=-0.00% gp12=-0.00% gp35=-0.00% pow2=+0.69% unif12=+0.01% fullmodel12=+0.08% convex=True
+l4 q06 L=512 mu=  4 K*=4 gp8=-0.89% gp12=-0.89% gp35=-0.89% pow2=+0.00% unif12=+10.75% fullmodel12=-0.89% convex=True
+l4 q06 L=512 mu= 16 K*=4 gp8=-1.25% gp12=-1.38% gp35=-1.38% pow2=+1.21% unif12=+1.28% fullmodel12=-0.93% convex=True
+l4 q06 L=512 mu= 48 K*=5 gp8=-0.29% gp12=-0.42% gp35=-0.47% pow2=+0.78% unif12=+0.27% fullmodel12=-0.10% convex=True
+l4 q06 L=512 mu=128 K*=6 gp8=-0.03% gp12=-0.05% gp35=-0.06% pow2=+0.66% unif12=+0.05% fullmodel12=+0.10% convex=True
+l4 q4 L=1024 mu=  4 K*=5 gp8=-0.21% gp12=-0.21% gp35=-0.21% pow2=+0.00% unif12=+10.07% fullmodel12=-0.17% convex=True
+l4 q4 L=1024 mu= 16 K*=5 gp8=-0.51% gp12=-0.57% gp35=-0.58% pow2=+0.07% unif12=+3.75% fullmodel12=-0.31% convex=True
+l4 q4 L=1024 mu= 48 K*=9 gp8=+0.03% gp12=-0.11% gp35=-0.17% pow2=+1.18% unif12=+0.74% fullmodel12=+1.17% convex=True
+l4 q4 L=1024 mu=128 K*=12 gp8=+0.21% gp12=+0.01% gp35=-0.12% pow2=+3.16% unif12=+0.45% fullmodel12=+1.25% convex=True
+l4 q8 L=1024 mu=  4 K*=5 gp8=-0.11% gp12=-0.11% gp35=-0.11% pow2=+0.00% unif12=+6.92% fullmodel12=-0.10% convex=True
+l4 q8 L=1024 mu= 16 K*=5 gp8=-0.60% gp12=-0.63% gp35=-0.63% pow2=+0.07% unif12=+2.70% fullmodel12=-0.07% convex=True
+l4 q8 L=1024 mu= 48 K*=11 gp8=+0.20% gp12=-0.04% gp35=-0.08% pow2=+1.54% unif12=+0.60% fullmodel12=+0.29% convex=True
+l4 q8 L=1024 mu=128 K*=None gp8=+0.42% gp12=+0.24% gp35=+0.21% pow2=+4.65% unif12=+0.80% fullmodel12=+0.46% convex=True
+t4 q06 L=1024 mu=  4 K*=3 gp8=-5.77% gp12=-5.78% gp35=-5.78% pow2=+0.00% unif12=+30.25% fullmodel12=-5.76% convex=True
+t4 q06 L=1024 mu= 16 K*=4 gp8=-1.00% gp12=-1.01% gp35=-1.01% pow2=+0.00% unif12=+2.16% fullmodel12=-0.55% convex=True
+t4 q06 L=1024 mu= 48 K*=3 gp8=-0.02% gp12=-0.02% gp35=-0.02% pow2=+0.02% unif12=+0.06% fullmodel12=+0.03% convex=True
+t4 q06 L=1024 mu=128 K*=3 gp8=-0.00% gp12=-0.00% gp35=-0.00% pow2=+0.53% unif12=+0.01% fullmodel12=+0.02% convex=True
+t4 q06 L=512 mu=  4 K*=3 gp8=-2.50% gp12=-2.50% gp35=-2.50% pow2=+0.00% unif12=+44.92% fullmodel12=-2.44% convex=True
+t4 q06 L=512 mu= 16 K*=4 gp8=-0.32% gp12=-0.32% gp35=-0.32% pow2=+0.00% unif12=+8.31% fullmodel12=-0.15% convex=True
+t4 q06 L=512 mu= 48 K*=3 gp8=-0.00% gp12=-0.00% gp35=-0.00% pow2=+0.01% unif12=+0.30% fullmodel12=+0.32% convex=True
+t4 q06 L=512 mu=128 K*=2 gp8=-0.00% gp12=-0.00% gp35=-0.00% pow2=+0.32% unif12=+0.02% fullmodel12=+0.03% convex=True

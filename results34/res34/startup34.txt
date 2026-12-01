@@ -1,0 +1,18 @@
+A/default        n=3 K= 86 ready=  17.2 [26.9, 17.2, 17.2] engine=  8.4 cap=  4.0s gib=0.42 kv=165376 compile=[0.28, 0.18, 0.18] ncap=[1, 1, 1]
+A/gp12           n=3 K= 12 ready=  14.3 [15.6, 14.3, 14.1] engine=  5.4 cap=  1.0s gib=0.10 kv=168448 compile=[0.22, 0.18, 0.18] ncap=[1, 1, 1]
+A/gp_priced      n=3 K= 11 ready=  14.2 [14.2, 14.1, 14.2] engine=  5.4 cap=  1.0s gib=0.09 kv=168448 compile=[0.22, 0.17, 0.17] ncap=[1, 1, 1]
+A/eager          n=3 K=  0 ready=  12.9 [12.9, 12.9, 12.9] engine=  4.1 cap=  0.0s gib=0.00 kv=169472 compile=[0.22, 0.17, 0.17] ncap=[0, 0, 0]
+C/default        n=3 K= 86 ready=  21.7 [21.7, 21.8, 21.6] engine= 12.7 cap=  8.0s gib=0.52 kv=80384 compile=[0.24, 0.18, 0.18] ncap=[1, 1, 1]
+C/gp12           n=3 K= 12 ready=  16.1 [16.2, 16.1, 16.1] engine=  7.2 cap=  2.0s gib=0.35 kv=81408 compile=[0.23, 0.19, 0.18] ncap=[1, 1, 1]
+C/gp_priced      n=3 K= 15 ready=  16.6 [16.7, 16.3, 16.6] engine=  7.4 cap=  3.0s gib=0.36 kv=81408 compile=[0.23, 0.18, 0.18] ncap=[1, 1, 1]
+C/eager          n=3 K=  0 ready=  14.0 [14.0, 14.0, 14.2] engine=  5.1 cap=  0.0s gib=0.00 kv=83968 compile=[0.23, 0.18, 0.18] ncap=[0, 0, 0]
+D/default        n=3 K= 86 ready=  81.0 [79.9, 81.4, 81.0] engine= 22.1 cap= 11.0s gib=0.53 kv=24064 compile=[0.46, 0.37, 0.37] ncap=[1, 1, 1]
+D/gp12           n=3 K= 12 ready=  72.4 [72.4, 72.3, 73.5] engine= 13.3 cap=  2.0s gib=0.10 kv=26624 compile=[0.37, 0.41, 0.46] ncap=[1, 1, 1]
+D/gp_priced      n=3 K=  7 ready=  71.4 [71.4, 73.2, 71.4] engine= 12.2 cap=  1.0s gib=0.07 kv=27136 compile=[0.38, 0.43, 0.37] ncap=[1, 1, 1]
+D/eager          n=3 K=  0 ready=  70.8 [71.6, 69.6, 70.8] engine= 11.5 cap=  0.0s gib=0.00 kv=27648 compile=[0.43, 0.39, 0.41] ncap=[0, 0, 0]
+Qwen3-0.6B  gp12      capture x  4.0  memory x  4.2  ready -  2.9s (17%)  engine -  3.0s (36%)  KV +1.9%
+Qwen3-0.6B  gp_priced capture x  4.0  memory x  4.7  ready -  3.0s (18%)  engine -  3.0s (36%)  KV +1.9%
+Qwen3-4B    gp12      capture x  4.0  memory x  1.5  ready -  5.6s (26%)  engine -  5.4s (43%)  KV +1.3%
+Qwen3-4B    gp_priced capture x  2.7  memory x  1.4  ready -  5.1s (24%)  engine -  5.3s (42%)  KV +1.3%
+Qwen3-8B    gp12      capture x  5.5  memory x  5.3  ready -  8.6s (11%)  engine -  8.9s (40%)  KV +10.6%
+Qwen3-8B    gp_priced capture x 11.0  memory x  7.6  ready -  9.6s (12%)  engine -  9.9s (45%)  KV +12.8%

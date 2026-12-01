@@ -1,5 +1,6 @@
 # private planning notes
 context/
+CHAT.md
 
 # archives (full backups live in S3)
 *.tgz
@@ -20,6 +21,7 @@ __pycache__/
 *.spl
 *.synctex.gz
 !results/logs/*.log
+!results34/*/logs/*.log
 
 # presentations
 *.pptx
