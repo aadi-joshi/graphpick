@@ -1,4 +1,5 @@
 #!/bin/bash
+# PLAIN-LANGUAGE NOTE: GPU JOB QUEUE (T4): re-run with the piecewise cost model (extra experiment; stopped and not used in the paper).
 # Refined-model rerun on T4-B: sets from the piecewise-separable decode model, same seeds and KV pin.
 source ~/vv/bin/activate; cd ~/work; G=t4
 until grep -q PADS_DONE jobs_pads_t4.out 2>/dev/null; do sleep 30; done

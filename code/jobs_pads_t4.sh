@@ -1,4 +1,5 @@
 #!/bin/bash
+# PLAIN-LANGUAGE NOTE: GPU JOB (T4): extra padded sweeps for the piecewise cost-model check.
 source ~/vv/bin/activate; cd ~/work; G=t4
 until grep -q PAD64_DONE jobs_pad64.out 2>/dev/null; do sleep 60; done
 for spec in q06:Qwen3-0.6B:1024 q06:Qwen3-0.6B:512 q17:Qwen3-1.7B:1024; do

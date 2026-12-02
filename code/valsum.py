@@ -1,5 +1,15 @@
+# =============================================================================
+# PLAIN-LANGUAGE GUIDE
+# Summarises all cost-model validation results (validate34.py outputs) into the numbers
+# quoted in the paper: over 25 comparisons, the error of each model's prediction vs the
+# measured change, in percentage points:
+#   pred_sep  = our separable model  (paper: mean 0.64, median 0.34)
+#   pred_full = old full-graph model (paper: mean 13.8, median 8.5)
+# MAE = mean absolute error. "within 2 sd" = predictions inside the measurement noise.
+# =============================================================================
 import json, glob
 import numpy as np
+# all validation rows, de-duplicated by (GPU, config, set)
 rows = [r for f in sorted(glob.glob("res34/validate34_*.json")) for r in json.load(open(f))]
 seen, R = set(), []
 for r in rows:

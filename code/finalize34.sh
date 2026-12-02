@@ -1,5 +1,11 @@
 #!/bin/bash
 # Regenerate every vLLM-0.34 table and figure from the synced results and rebuild the paper.
+# PLAIN-LANGUAGE GUIDE: the "make all results" script. Run on the analysis machine after
+# the GPU runs finished. Each line below produces one table/figure of the paper:
+#   e2e34.py      -> main results table        costs34.py   -> measured costs table
+#   priced34.py   -> "how many graphs" table   loadsweep34  -> what-if study
+#   startup34.py  -> start-up table            validate34   -> cost-model validation
+#   plots34.py    -> all figures               then the LaTeX paper is rebuilt.
 cd ~/work && . ~/vv/bin/activate && export PYTHONPATH=code
 python code/e2e34.py l4 t4 > res34/e2e34.txt 2>&1
 python code/costs34.py > /dev/null 2>&1

@@ -11,6 +11,19 @@
    counterexample shows it can fail when a frontier is not convex.
 4. Brute-force agreement of the reference DPs used above.
 """
+# =============================================================================
+# PLAIN-LANGUAGE GUIDE
+# Computer checks for the theorems added in the final version of the paper
+# (results saved to res/theory2.json):
+#   part 1: CONVEXITY ("diminishing returns" of extra graphs)
+#           (a) with the engine's real rule it can FAIL -> search for a counterexample
+#           (b) with a fixed largest graph it always holds
+#           (c) with best-fit dispatch it always holds
+#   part 2: NP-HARDNESS still holds even when bigger graphs are slower AND use more
+#           memory (a realistic case) -> knapsack gadget checked 300 times
+#   part 3: GREEDY BUDGET SPLIT between lists = exact answer when every list is
+#           convex; plus a tiny example where greedy fails without convexity
+# =============================================================================
 import itertools, json
 import numpy as np
 import cssel as C
@@ -20,6 +33,9 @@ INF = float("inf")
 out = {}
 
 
+# BRUTE FORCE: try every set of exactly k sizes (for each k) and return the best cost.
+# ceiling = the largest size must be this one; bestfit = a batch may skip its graph and
+# run without one if that happens to be cheaper.
 def brute(p, c, e, K, ceiling=None, bestfit=False):
     """exact optimum over all S with |S| <= K by enumeration (small N)."""
     N = len(p) - 1
@@ -30,6 +46,7 @@ def brute(p, c, e, K, ceiling=None, bestfit=False):
                 continue
             tot, j = 0.0, 0
             for n in range(1, N + 1):
+                # smallest chosen size >= n
                 while j < len(S) and S[j] < n:
                     j += 1
                 if j < len(S):
@@ -41,6 +58,7 @@ def brute(p, c, e, K, ceiling=None, bestfit=False):
     return best          # best[k] = optimum with exactly k shapes (INF if infeasible)
 
 
+# turn "best with exactly k" into "best with AT MOST k" (running minimum)
 def opt_at_most(ex):
     out_, m = [], INF
     for v in ex:
@@ -49,12 +67,15 @@ def opt_at_most(ex):
     return out_
 
 
+# convex = each extra graph saves no more than the previous one did
 def convex(seq, tol=1e-9):
     seq = [v for v in seq if v < INF]
     return all(seq[i - 1] - seq[i] >= seq[i] - seq[i + 1] - tol for i in range(1, len(seq) - 1))
 
 
 # ---------------------------------------------------------------- 1(a) counterexample
+# Search random tiny problems (real engine rule: free largest graph + slow fallback above
+# it) until OPT(K) is NOT convex. The paper reports the 6-size example found here.
 ce = None
 for t in range(200000):
     N = int(rng.integers(3, 7))
@@ -70,6 +91,8 @@ out["variable_ceiling_counterexample"] = ce
 print("1a variable-ceiling non-convex example:", ce)
 
 # ---------------------------------------------------------------- 1(b) fixed ceiling, 1(c) best-fit
+# On 3000 random problems: with a FIXED largest graph, or with BEST-FIT dispatch,
+# OPT(K) should always be convex (expected: 0 non-convex in both cases).
 bad_fixed = bad_best = n_inst = 0
 for t in range(3000):
     N = int(rng.integers(3, 8))
@@ -80,10 +103,12 @@ for t in range(3000):
     e = np.concatenate([[0], rng.random(N) * 12])
     e = np.maximum(e, c)
     n_inst += 1
+    # fixed ceiling at N
     fx = brute(p, c, e, N, ceiling=N)
     fx = opt_at_most(fx[1:])
     if not convex(fx):
         bad_fixed += 1
+    # best-fit dispatch
     bf = opt_at_most(brute(p, c, e, N, bestfit=True))
     if not convex(bf):
         bad_best += 1
@@ -93,6 +118,9 @@ out["convexity_instances"] = n_inst
 print(f"1b fixed ceiling: {bad_fixed}/{n_inst} non-convex;  1c best-fit: {bad_best}/{n_inst} non-convex")
 
 # ---------------------------------------------------------------- 2 monotone-memory knapsack gadget
+# Knapsack -> CSS reduction where costs AND memory both grow with size (realistic).
+# Item i becomes sizes x_i < y_i; heavy "anchor" traffic on y_i forces y_i to always be
+# recorded; recording x_i as well costs memory ~ weight and saves exactly the value.
 def gadget(items, cap):
     items = sorted(items)                      # sort by weight -> memory non-decreasing in shape
     q = len(items)
@@ -106,10 +134,12 @@ def gadget(items, cap):
         p[x], p[y] = 1.0, P
         m[x] = m[y] = L * w + 1
         c[x] = lev; c[y] = lev + v; lev += v + 1
+    # memory budget = all anchors + the knapsack capacity (scaled)
     M = sum(L * w + 1 for w, _ in items) + L * cap + q
     return p, c, m, M, items
 
 
+# 300 random knapsack instances: the memory-budget DP must recover the knapsack optimum
 bad_np = 0
 for t in range(300):
     q = int(rng.integers(2, 7))
@@ -118,6 +148,7 @@ for t in range(300):
     best = max(sum(v for _, v in comb) for r in range(q + 1)
                for comb in itertools.combinations(items, r) if sum(w for w, _ in comb) <= cap)
     p, c, m, M, its = gadget(items, cap)
+    # sanity: memory non-decreasing and cost strictly increasing in size
     assert np.all(np.diff(m[1:]) >= 0) and np.all(np.diff(c[1:]) > 0)
     inst = C.Instance(p, c, np.full(len(p), 1e12), m)
     val, S = C.solve_budget(inst, M, 1.0)
@@ -128,6 +159,8 @@ out["monotone_gadget_mismatches"] = bad_np
 print("2 monotone-memory knapsack gadget mismatches:", bad_np, "/ 300")
 
 # ---------------------------------------------------------------- 3 multi-family allocation
+# EXACT budget split (min-plus convolution): for 2 lists, best total with K graphs is
+# min over a + b = K of OPT_1(a) + OPT_2(b); repeated for more lists.
 def minplus(fronts, K):
     """exact: best total cost with at most K graphs split across families."""
     pad = lambda f: np.array(list(f[: K + 1]) + [min(f)] * max(0, K + 1 - len(f)), float)
@@ -142,6 +175,7 @@ def minplus(fronts, K):
     return acc
 
 
+# GREEDY budget split: each next graph goes to the list with the biggest saving
 def greedy_alloc(fronts, K):
     k = [0] * len(fronts)
     tot = [sum(f[0] for f in fronts)]
@@ -155,6 +189,7 @@ def greedy_alloc(fronts, K):
     return np.array(tot)
 
 
+# 500 random cases with convex frontiers: greedy must equal the exact split
 bad_conv = 0
 for t in range(500):
     F = int(rng.integers(2, 4))
@@ -176,6 +211,8 @@ for t in range(500):
 out["greedy_allocation_mismatch_convex"] = bad_conv
 print("3 greedy allocation vs min-plus (convex frontiers): mismatches", bad_conv, "/ 500")
 # non-convex frontier: greedy can fail
+# list A's 2nd graph is worth much more than its 1st, so greedy (looking one step ahead)
+# picks list B first and misses the big saving
 fa = [10.0, 9.0, 0.0]            # family A: first graph gains 1, second gains 9 (non-convex)
 fb = [10.0, 7.0, 6.9]            # family B: first graph gains 3
 ex = minplus([fa, fb], 2); gr = greedy_alloc([fa, fb], 2)

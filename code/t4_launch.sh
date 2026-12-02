@@ -1,4 +1,5 @@
 #!/bin/bash
+# PLAIN-LANGUAGE NOTE: HOUSEKEEPING: sets up the T4 machine and its result-syncing script.
 until grep -q SETUP_DONE ~/setup.log; do sleep 15; done
 cat > ~/sync.sh <<'EOS'
 while true; do rsync -az -e "ssh -i ~/.ssh/cgb.pem -o StrictHostKeyChecking=no" ~/work/res ~/work/rep ~/work/logs ~/work/sets ubuntu@172.31.46.200:~/work/t4/ 2>/dev/null; sleep 180; done

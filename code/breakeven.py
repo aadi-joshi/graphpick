@@ -1,3 +1,4 @@
+# PLAIN-LANGUAGE NOTE: EARLIER STUDY (vLLM 0.32, A10G/L4 GPUs), kept for the paper's older-engine section; the main study uses the files ending in 2/3/34. Priced version: is a graph's capture time worth its speed-up?
 """Priced CSS: per-size capture time tau (from curve runs) vs marginal GPU-time saving."""
 import json
 import numpy as np

@@ -1,4 +1,5 @@
 #!/bin/bash
+# PLAIN-LANGUAGE NOTE: GPU JOB: start-up study (engine start time, capture time, graph memory) analysed by startup34.py.
 # Clean start-up study (KV not pinned): time to ready, capture time, graph memory, KV capacity.
 source ~/vv/bin/activate; cd ~/work; G=$1
 true

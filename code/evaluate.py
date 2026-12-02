@@ -1,3 +1,4 @@
+# PLAIN-LANGUAGE NOTE: EARLIER STUDY (vLLM 0.32, A10G/L4 GPUs), kept for the paper's older-engine section; the main study uses the files ending in 2/3/34. Model-based evaluation of capture sets.
 """Model-based evaluation of capture sets on measured curves + replayed workloads."""
 import json, glob, os, sys
 import numpy as np

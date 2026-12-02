@@ -5,13 +5,26 @@ default set D on the default runs' own step sequences,
     pred(S) - pred(D) = sum_steps [ h(n, sigma_S(n)) - h(n, sigma_D(n)) ],
 under (a) the measured separable model and (b) the full-graph model h_n(s) = c(s), and compare
 with the measured mean change over the three repetitions. Usage: validate34.py <gpu> <model> <ctx> <cfg>..."""
+# =============================================================================
+# PLAIN-LANGUAGE GUIDE
+# COST-MODEL VALIDATION (paper: "median error 0.3 vs 8.5 points").
+# Question: does our cost model predict the real effect of changing the capture set?
+# For each set S we take the default runs' exact sequence of steps and PREDICT how much
+# GPU time S would add or save, using
+#   (a) our separable model        h(n, s) = c(n) + g(n) - g(s)
+#   (b) the old full-graph model   h(n, s) = c(s)   ("a padded step costs a full step")
+#   (c) the piecewise model (extra experiment)
+# then compare each prediction with the MEASURED change. valsum.py summarises the errors.
+# =============================================================================
 import glob, json, os, re, sys
 import numpy as np
 import evaluate2 as E
 
+# largest decode size (requests) and prefill size (tokens)
 R, T = 256, 2048
 
 
+# Builds the three cost models for one GPU + model from the measured curves.
 def models(g, m, L):
     p = f"{g}/res/{g}_{m}"
     dex, _ = E.load_curve(f"{p}_dec_exact_L{L}.json", "decode")
@@ -33,6 +46,9 @@ def models(g, m, L):
     return sep, full, pw, sorted(pads)
 
 
+# Predicted GPU time of ONE step of size n when the capture list is S:
+# find the smallest graph j >= n (smallest-fit), then apply the cost model;
+# no such graph -> fallback cost e[n]. fam = 0 for decode, 1 for prefill.
 def step_cost(model, n, S, fam):
     j = next((s for s in S if s >= n), None)
     if isinstance(model[fam], np.ndarray):          # general cost matrix H[n, s]
@@ -43,6 +59,8 @@ def step_cost(model, n, S, fam):
     return c[n] + g[n] - g[j]
 
 
+# Predicted total GPU time of a whole run: sum of step_cost over every logged step
+# (decode steps use the decode list Sd, other steps the prefill list Sp).
 def predict(model, steps, Sd, Sp):
     Sd, Sp = sorted(Sd), sorted(Sp)
     tot = 0.0
@@ -54,6 +72,7 @@ def predict(model, steps, Sd, Sp):
     return tot
 
 
+# usage: python validate34.py <gpu> <model> <context> <config> ...   e.g.  l4 q06 1024 A B
 out = []
 g, m, L = sys.argv[1], sys.argv[2], int(sys.argv[3])
 sep, full, pw, refs = models(g, m, L)
@@ -77,7 +96,9 @@ for cfg in sys.argv[4:]:
                 continue
             st = D[r]["steps"]
             gpu = lambda x: sum(s[4] for s in x["steps"])   # total GPU time: identical work in every run
+            # measured change in GPU time vs the default (same repetition)
             meas.append(gpu(reps[r]) - gpu(D[r])); base.append(gpu(D[r]))
+            # predicted change under each model, on the default run's own steps
             ps.append(predict(sep, st, Sd, Sp) - predict(sep, st, Dd, Dp))
             pf.append(predict(full, st, Sd, Sp) - predict(full, st, Dd, Dp))
             if pw is not None:
@@ -91,6 +112,7 @@ for cfg in sys.argv[4:]:
         print(f"{g} {cfg} {name:10s} measured {100*row['meas']:+6.2f}% (sd {100*row['meas_sd']:.2f})  "
               f"separable {100*row['pred_sep']:+6.2f}%  full-graph {100*row['pred_full']:+6.2f}%"
               + (f"  piecewise{refs} {100*row['pred_pw']:+6.2f}%" if pp else ""))
+# summary: mean absolute error (in percentage points) of each model vs the measurements
 if out:
     me = np.array([r["meas"] for r in out])
     for key in ("pred_sep", "pred_full", "pred_pw"):

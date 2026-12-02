@@ -1,4 +1,5 @@
 #!/bin/bash
+# PLAIN-LANGUAGE NOTE: EARLIER STUDY (vLLM 0.32) job/helper script; kept for reproducibility of the older-engine section.
 source ~/vv/bin/activate; cd ~/work; G=l4
 BL=$(python -c "import json;print(int(0.97*json.load(open('rep/l4_q05_azure_conv_r16_prof.json'))['num_gpu_blocks']))")
 D=$(python -c "import cssel as C;print(','.join(map(str,C.vllm_default(512))))")

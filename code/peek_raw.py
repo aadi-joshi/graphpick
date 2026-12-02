@@ -1,3 +1,4 @@
+# PLAIN-LANGUAGE NOTE: THROWAWAY INSPECTION SCRIPT used while debugging measurements; not part of the method or the results. Prints raw sweep rows.
 import json, sys
 for f in sys.argv[2:]:
     d = json.load(open(f))

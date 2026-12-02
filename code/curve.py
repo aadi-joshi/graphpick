@@ -1,3 +1,4 @@
+# PLAIN-LANGUAGE NOTE: EARLIER STUDY (vLLM 0.32, A10G/L4 GPUs), kept for the paper's older-engine section; the main study uses the files ending in 2/3/34. Turns a sweep file into a latency-vs-batch-size curve.
 """Turn a profile_sweep json into a per-batch-size latency curve (ms)."""
 import json, sys
 import numpy as np

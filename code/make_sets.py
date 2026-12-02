@@ -1,3 +1,4 @@
+# PLAIN-LANGUAGE NOTE: EARLIER STUDY (vLLM 0.32, A10G/L4 GPUs), kept for the paper's older-engine section; the main study uses the files ending in 2/3/34. Chooses capture sets (DP + baselines); the vLLM 0.34 version is make_sets2.py.
 """Compute capture sets (DP + baselines) from curves and a profiled workload."""
 import argparse, json
 import numpy as np

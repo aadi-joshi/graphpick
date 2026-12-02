@@ -1,4 +1,5 @@
 #!/bin/bash
+# PLAIN-LANGUAGE NOTE: GPU JOB: extra no-graph decode sweeps on the L4, used for the graph-speed-up numbers.
 # after the main queue: eager (no-graph) decode curves at context 1024 for the graph-benefit numbers
 source ~/vv/bin/activate; cd ~/work; G=l4
 true

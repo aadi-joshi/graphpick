@@ -1,3 +1,4 @@
+# PLAIN-LANGUAGE NOTE: THROWAWAY INSPECTION SCRIPT used while debugging measurements; not part of the method or the results. Prints exact vs padded curves.
 """Quick look at exact vs padded family curves for one (gpu, model)."""
 import json, sys
 import numpy as np

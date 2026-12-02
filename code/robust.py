@@ -1,3 +1,4 @@
+# PLAIN-LANGUAGE NOTE: EARLIER STUDY (vLLM 0.32, A10G/L4 GPUs), kept for the paper's older-engine section; the main study uses the files ending in 2/3/34. Robustness: a set tuned for one load, tested at another load.
 """Load-shift robustness: fit a K-graph set at one mean batch, evaluate at another."""
 import json
 import numpy as np

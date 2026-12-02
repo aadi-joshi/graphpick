@@ -1,3 +1,6 @@
+# PLAIN-LANGUAGE GUIDE: CORRECTNESS TEST for evaluate2.frontier_matrix (the DP for an
+# arbitrary cost table H[n, s]). On 200 small random problems it compares the DP's answer
+# for every k with brute force over all subsets. Expected output: 0 mismatches.
 import itertools
 import numpy as np
 import evaluate2 as E
@@ -12,6 +15,7 @@ for t in range(200):
     e = rng.random(N + 1) * 12
     tail = np.array([sum(p[n] * e[n] for n in range(j + 1, N + 1)) for j in range(N + 1)])
     vals, sets = E.frontier_matrix(p, H, tail, list(range(1, N + 1)), N)
+    # direct cost of a set S: each size n runs on the smallest chosen graph >= n
     def cost(S):
         S = sorted(S); tot = 0.0
         for n in range(1, N + 1):

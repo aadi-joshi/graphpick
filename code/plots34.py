@@ -1,13 +1,26 @@
 """Paper figures for the vLLM 0.34 study (matplotlib, PDF).
 Palette: reference categorical order (blue, orange, aqua, yellow, magenta, green, violet, red),
 assigned in fixed order; markers/linestyles added for print."""
+# =============================================================================
+# PLAIN-LANGUAGE GUIDE
+# Draws the paper's figures (saved as PDF + PNG in fig34/). One function per figure:
+#   fig_curves34  -> Fig. "measured family costs": step time vs batch size with its own
+#                    graph, padded to the largest graph, and with no graph
+#   fig_padmodel  -> Fig. "a padded step is not a full step" (old model vs measured)
+#   fig_padcost   -> padded-cost diagnostic panels
+#   fig_validate  -> predicted vs measured change (separable vs full-graph model)
+#   fig_e2e       -> change in GPU time / throughput vs vLLM default, with 95% CIs
+# Usage: python plots34.py curves34 padmodel e2e validate
+# =============================================================================
 import json, os, sys
 import numpy as np
 import matplotlib
+# "Agg" = draw to files only (no window), so it works on a server without a screen
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import evaluate2 as E
 
+# colour palette, always used in this order (same series = same colour in every figure)
 C = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 GRID, TXT, TXT2 = "#e6e6e6", "#191919", "#666666"
 plt.rcParams.update({"font.size": 7.5, "axes.titlesize": 8, "axes.labelsize": 7.5, "legend.fontsize": 6.5,
@@ -18,6 +31,7 @@ OUT = "fig34"
 os.makedirs(OUT, exist_ok=True)
 
 
+# common look for every panel: light grid, no top/right border
 def style(ax):
     ax.grid(True, color=GRID, linewidth=0.6)
     ax.set_axisbelow(True)
@@ -37,6 +51,7 @@ def logticks(ax):
     ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: "%g" % v))
 
 
+# {size: time} dictionary -> sorted x and y arrays for plotting
 def series(curve):
     k = sorted(curve)
     return np.array(k), np.array([curve[x] for x in k])

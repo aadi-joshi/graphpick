@@ -2,11 +2,21 @@
 For each configuration, the profiled histograms and measured family models give per-family
 frontiers OPT_f(k); capture time per graph (from the curve sweeps) prices each graph; the priced
 optimum is computed separably per family (Theorem 6(iii))."""
+# =============================================================================
+# PLAIN-LANGUAGE GUIDE
+# Answers "HOW MANY graphs should a server record?" (paper: 3-8 for a 1-minute server,
+# 6-37 for an hour, 21-55 for a day; vLLM always records 86).
+# Each graph gets a PRICE = its capture (start-up) time spread over the server's lifetime:
+# a short-lived server pays a lot per graph, a long-lived one very little.
+# For each lifetime, cssel.priced() picks, per list, the k minimising step cost + price * k.
+# Output: res34/priced34.json and the paper table res34/tab_priced34.tex.
+# =============================================================================
 import json, os, sys
 import numpy as np
 import cssel as C
 import evaluate2 as E
 
+# configurations: (GPU, config letter, model code, context length)
 CFGS = [("l4", "A", "q06", 1024), ("l4", "B", "q06", 512), ("l4", "C", "q4", 1024), ("l4", "M", "q8", 1024),
         ("l4", "F", "q06", 1024), ("t4", "A", "q06", 1024), ("t4", "B", "q06", 512), ("t4", "E", "q17", 1024)]
 costs = {(r["gpu"].lower(), r["model"]): r for r in json.load(open("res34/costs34.json"))}
@@ -32,6 +42,7 @@ for g, cfg, m, L in CFGS:
     dceil = int(dcand[dcand >= need][0])
     fd = E.family(pd, E.family_model(dex, dpad, None, R, smooth=True), cand=dcand)
     fp = E.family(pm, E.family_model(pex, ppad, peag, T, smooth=True), cand=pcand)
+    # best cost for every number of graphs k (0..60), for each list
     vd, _ = C.frontier(fd, 60, ceiling=dceil); vp, _ = C.frontier(fp, 60)
     dd, dp_ = E.vllm034_default(R, T)
     ref = fd.cost(dd) + fp.cost(dp_)

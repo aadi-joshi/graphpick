@@ -1,4 +1,5 @@
 #!/bin/bash
+# PLAIN-LANGUAGE NOTE: EARLIER STUDY (vLLM 0.32) job/helper script; kept for reproducibility of the older-engine section.
 # per config: profile (default set, trace segment A) -> sets -> evaluate all sets on segment B
 source ~/vv/bin/activate; cd ~/work; G=$1; CONFIGS=$2
 until grep -q FIX_DONE jobs_fix.out; do sleep 20; done

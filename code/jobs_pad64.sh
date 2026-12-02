@@ -1,4 +1,5 @@
 #!/bin/bash
+# PLAIN-LANGUAGE NOTE: GPU JOB: extra padded-to-64 sweeps for the piecewise cost-model check.
 # second padded reference (pad to 64) for the two-reference cost-model check
 source ~/vv/bin/activate; cd ~/work; G=$1; WAITFILE=$2; WAITSTR=$3
 until grep -q $WAITSTR $WAITFILE 2>/dev/null; do sleep 60; done

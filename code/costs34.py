@@ -1,9 +1,21 @@
 """Table of measured family costs (vLLM 0.34): graph benefit, padding cost, capture cost."""
+# =============================================================================
+# PLAIN-LANGUAGE GUIDE
+# Builds the paper's "measured costs" table (res34/tab_costs34.tex) from the curve sweeps:
+#   graph     = GPU ms of a 1-request decode step WITH a graph (c1)
+#   no graph  = the same step WITHOUT a graph (e1)  -> e.g. 11.4 vs 5.2 ms = "2.2x faster"
+#   pad->256  = extra ms when that 1-request step is padded to the 256 graph
+#   token-keyed speed-up = no-graph time / graph time for 64- and 512-token prefill steps
+#   per graph = capture time (ms) and memory (MiB) of ONE graph, from vLLM's log
+#               (these become the "price" of a graph in priced34.py / make_sets2.py)
+# =============================================================================
 import json, os, re, sys
 import evaluate2 as E
 
+# short model codes used in file names -> full model names
 MN = {"q06": "Qwen3-0.6B", "q17": "Qwen3-1.7B", "q4": "Qwen3-4B", "q8": "Qwen3-8B"}
 rows = []
+# every (GPU, model) pair we measured
 for g, m in [("l4", "q06"), ("l4", "q4"), ("l4", "q8"), ("t4", "q06"), ("t4", "q17")]:
     p = f"{g}/res/{g}_{m}"
     if not os.path.exists(f"{p}_dec_exact_L1024.json"):
@@ -23,6 +35,8 @@ for g, m in [("l4", "q06"), ("l4", "q4"), ("l4", "q8"), ("t4", "q06"), ("t4", "q
             r[f"sp{t}"] = None
     for fam, f in (("d", f"logs/{g}_{m}_dec_exact_L1024.log"), ("p", f"logs/{g}_{m}_pre_exact.log")):
         lf = f"{g}/{f}"
+        # vLLM logs "Graph capturing finished in X secs, took Y GiB" -> divide by the number
+        # of graphs captured in that sweep (112 decode / 97 prefill) to get per-graph cost
         cap = re.findall(r"Graph capturing finished in ([0-9.]+) secs, took ([0-9.]+) GiB", open(lf, errors="ignore").read()) if os.path.exists(lf) else []
         n = 112 if fam == "d" else 97
         r[f"tau_{fam}"] = 1000 * float(cap[-1][0]) / n if cap else None

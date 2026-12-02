@@ -1,3 +1,4 @@
+# PLAIN-LANGUAGE NOTE: EARLIER STUDY (vLLM 0.32, A10G/L4 GPUs), kept for the paper's older-engine section; the main study uses the files ending in 2/3/34. Measures start-up cost (capture time, graph memory, KV size) of a capture set.
 """Startup cost of a capture set: capture seconds, graph GiB, KV blocks."""
 import argparse, json, os, re, sys, time
 os.environ.setdefault("VLLM_ENABLE_V1_MULTIPROCESSING", "0")

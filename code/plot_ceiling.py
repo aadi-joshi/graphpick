@@ -1,3 +1,4 @@
+# PLAIN-LANGUAGE NOTE: EARLIER STUDY (vLLM 0.32, A10G/L4 GPUs), kept for the paper's older-engine section; the main study uses the files ending in 2/3/34. Figure for the ceiling study.
 """Ceiling study figure: graph benefit for mixed steps up to 2048 tokens."""
 import json
 import numpy as np

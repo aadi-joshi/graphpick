@@ -1,4 +1,5 @@
 #!/bin/bash
+# PLAIN-LANGUAGE NOTE: EARLIER STUDY (vLLM 0.32) job/helper script; kept for reproducibility of the older-engine section.
 # run on the CPU box: refresh figures/tables into ~/paper and build the PDF
 cd ~/paper; mkdir -p tab fig
 cp ~/work/res/tab_curves.tex tab/curves.tex; cp ~/work/res/tab_load.tex tab/load.tex

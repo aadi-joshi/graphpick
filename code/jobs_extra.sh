@@ -1,4 +1,5 @@
 #!/bin/bash
+# PLAIN-LANGUAGE NOTE: GPU JOB: extra no-graph decode sweeps, used for the graph-speed-up numbers (e.g. 2.2x).
 # after the main queue: eager (no-graph) decode curves at context 1024 for the graph-benefit numbers
 source ~/vv/bin/activate; cd ~/work; G=$1; H=$(echo $G | tr a-z A-Z)
 until grep -q ${H}_QUEUE_DONE jobs_$G.out; do sleep 60; done

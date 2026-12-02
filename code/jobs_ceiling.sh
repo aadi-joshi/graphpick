@@ -1,4 +1,5 @@
 #!/bin/bash
+# PLAIN-LANGUAGE NOTE: EARLIER STUDY (vLLM 0.32) job/helper script; kept for reproducibility of the older-engine section.
 source ~/vv/bin/activate; cd ~/work; G=$1
 until grep -q CAPCOST_DONE jobs_capcost.out; do sleep 20; done
 S=$(python3 -c "print(','.join(str(x) for x in range(16,2049,16)))")

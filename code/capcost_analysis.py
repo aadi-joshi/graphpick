@@ -1,3 +1,4 @@
+# PLAIN-LANGUAGE NOTE: EARLIER STUDY (vLLM 0.32, A10G/L4 GPUs), kept for the paper's older-engine section; the main study uses the files ending in 2/3/34. Start-up cost vs number of graphs.
 """Start-up cost vs number of captured sizes, parsed from jobs_capcost.sh logs
 (capture seconds, graph pool GiB, KV-cache tokens)."""
 import glob, json, re

@@ -1,3 +1,4 @@
+# PLAIN-LANGUAGE NOTE: THROWAWAY INSPECTION SCRIPT used while debugging measurements; not part of the method or the results. Prints a profiling replay's histogram.
 import json, sys
 import numpy as np
 d = json.load(open(sys.argv[1]))

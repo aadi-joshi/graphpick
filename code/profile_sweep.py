@@ -1,3 +1,4 @@
+# PLAIN-LANGUAGE NOTE: EARLIER STUDY (vLLM 0.32, A10G/L4 GPUs), kept for the paper's older-engine section; the main study uses the files ending in 2/3/34. Measures step time per batch size; the vLLM 0.34 version is profile_sweep2.py.
 """Measure per-step latency of vLLM as a function of decode batch size.
 
 N requests are prefilled together and given staggered output lengths, so the

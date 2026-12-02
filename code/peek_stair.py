@@ -1,3 +1,4 @@
+# PLAIN-LANGUAGE NOTE: THROWAWAY INSPECTION SCRIPT used while debugging measurements; not part of the method or the results. Prints the staircase shape of a curve.
 import sys, numpy as np
 import evaluate2 as E
 ex, _ = E.load_curve(sys.argv[1], "decode")

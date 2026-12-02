@@ -1,12 +1,25 @@
 """Aggregate repeated end-to-end runs (vLLM 0.34): per (gpu, config, set) metrics,
 paired by repetition against the vLLM default, with 95% t-intervals (n = 3).
 Run from the analysis box: python e2e34.py <root> ...  (root contains rep/ logs/ sets/)."""
+# =============================================================================
+# PLAIN-LANGUAGE GUIDE
+# Turns the raw end-to-end runs (serve_replay2.py outputs, 3 repetitions per set) into
+# the paper's main RESULTS TABLE (res34/tab_e2e34.tex) and res34/e2e34.json.
+# For every configuration and capture set it reports the % change versus vLLM's default:
+#   GPU time (graph-eligible steps and all steps), throughput, TPOT, TTFT, KV capacity.
+# "Paired": repetition r of a set is compared with repetition r of the default.
+# 95% confidence interval = mean +- t * (standard deviation / sqrt(n)), with n = 3 runs.
+# =============================================================================
 import glob, json, os, re, sys
 import numpy as np
 
+# Student-t values for a 95% confidence interval, indexed by the number of runs n
 T95 = {2: 12.706, 3: 4.303, 4: 3.182, 5: 2.776}
 
 
+# Reads vLLM's text log of one run and extracts: graph capture time and memory,
+# KV cache size (in tokens), torch.compile time, and engine start-up time.
+# Also used by startup34.py.
 def parse_log(path):
     out = dict(cap_s=None, cap_gib=None, kv_tokens=None, compile_s=None, init_engine_s=None)
     if not os.path.exists(path):
@@ -30,6 +43,9 @@ def parse_log(path):
     return out
 
 
+# Metrics of ONE run: total GPU seconds (all steps, decode steps, other steps),
+# throughput, TPOT, TTFT, start-up time, number of graphs (K = decode + prefill), ...
+# Steps are stored as (tokens, padded size, requests, full-graph flag, GPU ms).
 def run_metrics(path, logpath):
     d = json.load(open(path))
     steps = d["steps"]
@@ -49,6 +65,8 @@ def run_metrics(path, logpath):
     return r
 
 
+# "Graph-eligible" GPU time: only the steps a capture set can change (steps small enough
+# to run on a graph). Our primary speed metric, because the other steps are identical.
 def elig(run, th):
     """GPU s on steps a capture set can affect: decode steps and token-keyed steps <= th."""
     return sum(ms for nt, nr, ms in run["_steps"] if nt == nr or nt <= th) / 1e3
@@ -58,6 +76,8 @@ METRICS = ["gpu_s", "gpu_dec_s", "gpu_mix_s", "thr", "tpot", "p99_tpot", "ttft",
            "cap_s", "cap_gib", "kv_tokens", "blocks"]
 
 
+# Collects every run file under <root>/rep (named <gpu>_<config>_eval_<set>_r<rep>.json),
+# groups them by configuration and set, and computes mean change vs the default + 95% CI.
 def aggregate(root):
     G = os.path.basename(os.path.normpath(root))
     runs = {}
@@ -82,9 +102,11 @@ def aggregate(root):
             for k in METRICS:
                 vals = [reps[r][k] for r in reps if reps[r].get(k) is not None]
                 row[k] = float(np.mean(vals)) if vals else None
+                # relative change of this set vs the default, repetition by repetition
                 rel = [reps[r][k] / D[r][k] - 1 for r in reps
                        if r in D and reps[r].get(k) is not None and D[r].get(k)]
                 if rel:
+                    # mean change and half-width of its 95% confidence interval
                     mu = float(np.mean(rel))
                     hw = float(T95.get(len(rel), 2.0) * np.std(rel, ddof=1) / np.sqrt(len(rel))) if len(rel) > 1 else None
                     row["rel_" + k], row["ci_" + k] = mu, hw
@@ -102,6 +124,7 @@ def aggregate(root):
     return out
 
 
+# Writes the results as a LaTeX table for the paper (Table "e2e34").
 def latex_table(rows, path="res34/tab_e2e34.tex"):
     """full-width table: per config, every set, mean change vs default with 95% CI."""
     order = ["default", "gp12", "gp24", "gp_priced", "uniform12", "pow2", "eager"]
@@ -138,6 +161,7 @@ def latex_table(rows, path="res34/tab_e2e34.tex"):
     open(path, "w").write("\n".join(L))
     return L
 
+# usage: python e2e34.py l4 t4   (each folder = one GPU's results)
 if __name__ == "__main__":
     allrows = []
     for root in sys.argv[1:]:

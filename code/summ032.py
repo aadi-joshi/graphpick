@@ -1,3 +1,4 @@
+# PLAIN-LANGUAGE NOTE: EARLIER STUDY (vLLM 0.32, A10G/L4 GPUs), kept for the paper's older-engine section; the main study uses the files ending in 2/3/34. Short summary table of the 0.32 end-to-end runs.
 """Compact summary of the vLLM 0.32 end-to-end study (single runs + one repeated default)."""
 import json
 rows = json.load(open("res/e2e.json"))

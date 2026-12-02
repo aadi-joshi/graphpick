@@ -1,3 +1,4 @@
+# PLAIN-LANGUAGE NOTE: EARLIER STUDY (vLLM 0.32, A10G/L4 GPUs), kept for the paper's older-engine section; the main study uses the files ending in 2/3/34. Checks whether recording graphs above 512 tokens helps.
 """Does capturing above 512 tokens help?  Uses PIECEWISE/eager curves measured at
 multiples of 32 up to 2048 (jobs_ceiling.sh) and mixed-step histograms from real profiles."""
 import glob, json, re

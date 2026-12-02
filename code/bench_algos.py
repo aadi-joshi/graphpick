@@ -1,4 +1,8 @@
 """Runtime of the exact CSS solvers vs N (shape-space size) and K."""
+# PLAIN-LANGUAGE GUIDE: SPEED BENCHMARK of the three DP versions in cssel.py
+#   naive = O(K N^2), dc = divide & conquer O(K N log N), smawk = O(K N)
+# on growing problem sizes N = 256 ... 32768. Shows the complexity difference in practice
+# (all three give the same answer; only the time differs). Output: res/bench_algos.json
 import json, time
 import numpy as np
 import cssel as C

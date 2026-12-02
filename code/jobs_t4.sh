@@ -1,4 +1,5 @@
 #!/bin/bash
+# PLAIN-LANGUAGE NOTE: GPU JOB QUEUE run on an AWS machine (L4 or T4). It calls profile_sweep2.py (measure), serve_replay2.py (profile + evaluate) and make_sets2.py (optimise) in order and skips steps already done.
 # Full L4 queue (vLLM 0.34): curves -> per-config profile -> sets -> repeated evals.
 # Resumable: every step is skipped if its output exists.
 source ~/vv/bin/activate; cd ~/work; G=t4

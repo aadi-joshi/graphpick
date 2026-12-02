@@ -1,4 +1,5 @@
 #!/bin/bash
+# PLAIN-LANGUAGE NOTE: EARLIER STUDY (vLLM 0.32) job/helper script; kept for reproducibility of the older-engine section.
 # usage: jobs_curves.sh GPUTAG   (decode: FULL graphs; prefill: PIECEWISE path; eager: no graphs)
 source ~/vv/bin/activate; cd ~/work
 G=$1

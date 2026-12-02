@@ -1,4 +1,7 @@
 """Per-run GPU-time decomposition by step type and padded-size band."""
+# PLAIN-LANGUAGE GUIDE: a small diagnostic tool. For each run file it splits the total GPU
+# time into decode steps and prefill/mixed steps of different sizes, to see WHERE the time
+# goes. Usage: python decomp.py "l4/rep/l4_A_eval_*_r1.json"
 import json, sys, glob, re
 from collections import defaultdict
 for f in sorted(glob.glob(sys.argv[1])):

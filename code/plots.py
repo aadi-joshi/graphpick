@@ -1,3 +1,4 @@
+# PLAIN-LANGUAGE NOTE: EARLIER STUDY (vLLM 0.32, A10G/L4 GPUs), kept for the paper's older-engine section; the main study uses the files ending in 2/3/34. Figures of the 0.32 study; the 0.34 figures are made by plots34.py.
 """Paper figures (matplotlib, PDF). Palette: reference categorical order."""
 import glob, json, os, sys
 import numpy as np

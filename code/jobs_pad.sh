@@ -1,4 +1,5 @@
 #!/bin/bash
+# PLAIN-LANGUAGE NOTE: EARLIER STUDY (vLLM 0.32) job/helper script; kept for reproducibility of the older-engine section.
 # padded-cost sweeps: only the 512 graph captured, so every batch b runs padded to 512
 source ~/vv/bin/activate; cd ~/work; G=$1; MODELS=$2
 touch PAUSE

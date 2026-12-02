@@ -3,6 +3,16 @@ For each (gpu, model) and synthetic decode-batch distribution (negative binomial
 report: K* = graphs GraphPick needs to match vLLM's 35 default decode graphs; the gain of
 GraphPick at equal count; powers of two and uniform at small K; and the predicted cost of the
 full-graph model's choice (to show what the wrong model would pick)."""
+# =============================================================================
+# PLAIN-LANGUAGE GUIDE
+# A "what-if" study on the MODEL (no new GPU runs): instead of real traffic, it uses
+# synthetic batch-size distributions (light load mu = 4 ... heavy load mu = 128) and asks:
+#   K*        = how few graphs GraphPick needs to match vLLM's 35 default decode graphs
+#   gp8/12/35 = GraphPick's predicted gain with 8/12/35 graphs
+#   pow2, unif12 = the simple baselines
+#   fullmodel12  = what you would pick if you trusted the old "padded = full step" model
+# Output: res34/loadsweep34.json
+# =============================================================================
 import glob, json, os, re, sys
 import numpy as np
 from scipy.stats import nbinom
@@ -25,6 +35,7 @@ for f in sorted(glob.glob("l4/res/l4_*_dec_exact_L*.json") + glob.glob("t4/res/t
     cand = np.array(sorted(k for k in ex if k <= R))
     dd, _ = E.vllm034_default(R)
     for mu in (4, 16, 48, 128):
+        # synthetic histogram: negative binomial distribution of batch sizes with mean ~mu
         n = np.arange(R + 1); r = 4.0
         p = nbinom.pmf(n - 1, r, r / (r + mu - 1)); p[0] = 0; p /= p.sum()
         fam = E.family(p, model, cand=cand)

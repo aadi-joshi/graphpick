@@ -1,9 +1,22 @@
 """Start-up study (vLLM 0.34, KV not pinned): time to ready, graph capture time, graph memory and KV
 capacity per (model, capture set), median over repetitions. Writes res34/tab_startup34.tex and
 res34/startup34.json; prints default/set ratios for the text."""
+# =============================================================================
+# PLAIN-LANGUAGE GUIDE
+# START-UP STUDY (paper: "36-45% faster engine start-up, up to 7.6x less graph memory").
+# For each model (0.6B, 4B, 8B) and capture set (vLLM default, GraphPick-12,
+# GraphPick-priced, no graphs) it reads 3 runs and reports the MEDIAN of:
+#   ready   = seconds until the server can accept requests
+#   engine  = vLLM's engine initialisation time
+#   capture = time spent recording CUDA graphs
+#   graphs  = GPU memory taken by the graphs (GiB)
+#   KV      = how many tokens of user history fit in memory
+# Output: res34/tab_startup34.tex (paper table) and res34/startup34.json.
+# =============================================================================
 import glob, json, os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
+# reuse the log reader from e2e34.py
 from e2e34 import parse_log
 
 G = sys.argv[1] if len(sys.argv) > 1 else "l4"
@@ -23,6 +36,7 @@ for c, mname in MODELS:
         if rows:
             res[(c, s)] = rows
 
+# median of one metric over the repetitions (median is robust to one slow run)
 def med(rows, k):
     v = [r[k] for r in rows if r[k] is not None]
     return float(np.median(v)) if v else float("nan")
@@ -57,6 +71,7 @@ json.dump(out, open("res34/startup34.json", "w"), indent=1)
 for k, m in out.items():
     print(f"{k:16s} n={m['n']} K={m['K']:3d} ready={m['init_s']:6.1f} {m['init_all']} engine={m['engine_s']:5.1f} "
           f"cap={m['cap_s']:5.1f}s gib={m['cap_gib']:.2f} kv={m['kv']:.0f} compile={m['compile_all']} ncap={m['ncap']}")
+# ratios quoted in the paper: how much faster / smaller GraphPick is than the default
 for c, mname in MODELS:
     d = out.get(f"{c}/default")
     for s in ("gp12", "gp_priced"):

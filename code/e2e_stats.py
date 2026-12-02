@@ -1,3 +1,4 @@
+# PLAIN-LANGUAGE NOTE: EARLIER STUDY (vLLM 0.32, A10G/L4 GPUs), kept for the paper's older-engine section; the main study uses the files ending in 2/3/34. Statistics over repeated end-to-end runs.
 import json
 import numpy as np
 rows = json.load(open("res/e2e.json"))
